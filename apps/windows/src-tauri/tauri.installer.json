@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": ["bin/kural-worker"],
+    "resources": {
+      "bin/onnxruntime.dll": "onnxruntime.dll",
+      "bin/msvcp140.dll": "msvcp140.dll",
+      "bin/msvcp140_1.dll": "msvcp140_1.dll",
+      "bin/vcruntime140.dll": "vcruntime140.dll",
+      "bin/vcruntime140_1.dll": "vcruntime140_1.dll"
+    }
+  }
+}

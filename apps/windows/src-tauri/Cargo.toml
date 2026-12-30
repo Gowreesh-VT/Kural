@@ -1,0 +1,49 @@
+[package]
+name = "kural-windows"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+name = "kural_windows"
+
+[[bin]]
+name = "Kural"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+aes-gcm = "0.11"
+capture = { path = "../capture" }
+getrandom = "0.4"
+kural-engine = { path = "../../../engine/kural-engine", features = ["web", "download"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+ts-rs = "12"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Security_Credentials",
+    "Win32_System_SystemInformation",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
+[workspace]

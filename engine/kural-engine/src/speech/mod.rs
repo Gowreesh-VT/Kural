@@ -12,6 +12,19 @@ use serde_json::Value;
 /// Loading Flex took 10 to 16 seconds in tests, so the PRD's 20 leaves too little room.
 const START: Duration = Duration::from_secs(60);
 
+/// On Windows, a helper would open a black window, and take as much of the processor as the call.
+pub fn hide_window(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+        command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Trouble {
     /// The helper couldn't start, stopped, or didn't answer. It is started again next time.
@@ -58,6 +71,7 @@ impl Helper {
         } else {
             Command::new(&self.program)
         };
+        hide_window(&mut command);
         let mut child = command
             .args(&self.arguments)
             .stdin(Stdio::piped())

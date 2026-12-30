@@ -7,6 +7,8 @@ mod backup;
 mod engine;
 mod export;
 mod library;
+#[cfg(feature = "download")]
+pub mod models;
 mod naming;
 mod organizing;
 mod pipeline;

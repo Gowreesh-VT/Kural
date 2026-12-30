@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* One accent. Red is only for recording. The same colours as on the Mac. */
+:root {
+  color-scheme: light;
+  --kural: #0e6b66;
+  --fill: #0e6b66;
+  --live: #d3352c;
+  --warning: #9a5b00;
+  --page: #ffffff;
+  --side: #eff3f2;
+  --side-row: #ffffff;
+  --group: #f5f7f7;
+  --raised: #ffffff;
+  --hover: rgb(12 26 26 / 0.05);
+  --hairline: rgb(12 26 26 / 0.1);
+  --found: #ffe27a;
+  --text: #17201f;
+  --quiet: #5f6b69;
+  --shade: 0 3px 10px rgb(0 0 0 / 0.1), 0 0 0 1px var(--hairline);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --kural: #5fc4ba;
+  --fill: #1d807a;
+  --live: #ff6259;
+  --warning: #f0b24a;
+  --page: #1a1b1c;
+  --side: #111213;
+  --side-row: #26282a;
+  --group: #222425;
+  --raised: #2a2c2d;
+  --hover: rgb(242 247 247 / 0.05);
+  --hairline: rgb(242 247 247 / 0.1);
+  --found: #8a6d12;
+  --text: #eef2f1;
+  --quiet: #9ba5a3;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-kural: var(--kural);
+  --color-fill: var(--fill);
+  --color-live: var(--live);
+  --color-warning: var(--warning);
+  --color-page: var(--page);
+  --color-side: var(--side);
+  --color-side-row: var(--side-row);
+  --color-group: var(--group);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-hairline: var(--hairline);
+  --color-found: var(--found);
+  --color-text: var(--text);
+  --color-quiet: var(--quiet);
+  --font-sans: var(--font-inter), var(--font-tamil), "Segoe UI", system-ui, sans-serif;
+  --shadow-raised: var(--shade);
+  --text-title: 24px;
+  --text-title--line-height: 32px;
+  --text-heading: 15px;
+  --text-heading--line-height: 20px;
+  --text-plain: 13px;
+  --text-plain--line-height: 20px;
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+  --ease-smooth: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --animate-rise: rise 0.3s var(--ease-smooth);
+  --animate-page: page 0.3s var(--ease-smooth);
+  --animate-pop: pop 0.16s var(--ease-smooth);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes page {
+  from { opacity: 0; transform: translateX(20px); }
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body {
+    @apply bg-side font-sans text-plain text-text antialiased select-none;
+    overflow: hidden;
+    cursor: default;
+  }
+  button { @apply cursor-default; }
+  :focus-visible { outline: 2px solid var(--kural); outline-offset: 2px; }
+  input:focus-visible, textarea:focus-visible, [tabindex="-1"]:focus-visible { outline: none; }
+  input::placeholder { color: var(--quiet); }
+  * { scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The small pill is a window of its own, with nothing around it. */
+body:has([data-pill]) { background: transparent; }

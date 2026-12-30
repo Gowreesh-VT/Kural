@@ -6,7 +6,10 @@ macro_rules! named {
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-        pub enum $name { $($(#[$inner])* $value),+ }
+        #[cfg_attr(feature = "web", derive(serde::Serialize, serde::Deserialize, ts_rs::TS))]
+        pub enum $name {
+            $($(#[$inner])* #[cfg_attr(feature = "web", serde(rename = $text))] $value),+
+        }
 
         impl $name {
             pub fn name(self) -> &'static str {
@@ -55,6 +58,11 @@ impl Track {
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct StartOptions {
     pub title: String,
     pub source_app: Option<String>,
@@ -63,6 +71,11 @@ pub struct StartOptions {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Meeting {
     pub id: String,
     pub title: String,
@@ -92,6 +105,11 @@ pub struct Meeting {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Settings {
     /// 1 to 4.
     pub max_hours: u32,
@@ -122,7 +140,12 @@ impl Default for Settings {
             max_hours: 2,
             consent_given: false,
             letters: Letters::Tamil,
-            shortcut: "Alt+M".into(),
+            shortcut: if cfg!(windows) {
+                "Super+Alt+M"
+            } else {
+                "Alt+M"
+            }
+            .into(),
             keep_audio_days: 0,
             backup_folder: None,
             backup_audio: false,
@@ -139,6 +162,11 @@ impl Default for Settings {
 /// A stretch where a track was really lost, to show in the transcript.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Gap {
     pub track: Track,
     /// A fixed code, such as "sleep" or "device".
@@ -155,6 +183,11 @@ named!(
 /// One voice in one meeting.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Speaker {
     pub id: String,
     /// The person's name, or `label` if nobody knows it.
@@ -175,6 +208,11 @@ pub struct Speaker {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Suggestion {
     pub person_id: String,
     pub likeness: f32,
@@ -182,6 +220,11 @@ pub struct Suggestion {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Person {
     pub id: String,
     pub name: String,
@@ -195,6 +238,15 @@ pub struct Person {
 /// The user's answer to "Who is this?".
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(
+        tag = "kind",
+        rename_all = "camelCase",
+        rename_all_fields = "camelCase"
+    )
+)]
 pub enum WhoIs {
     Known {
         person_id: String,
@@ -211,6 +263,11 @@ pub enum WhoIs {
 /// A stretch of the meeting to listen to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Clip {
     pub start_ms: i64,
     pub end_ms: i64,
@@ -227,6 +284,11 @@ pub trait VoiceLock: Send + Sync {
 /// One line of a transcript, in the letters asked for.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Line {
     pub id: String,
     /// A person's name, "You" or "Speaker 2".
@@ -248,6 +310,11 @@ pub struct Line {
 /// A line for editing, always in the letters it is saved in.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct LineText {
     pub text: String,
     /// What the model wrote.
@@ -257,6 +324,11 @@ pub struct LineText {
 /// Something `search` found.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Hit {
     pub meeting_id: String,
     pub title: String,
@@ -273,6 +345,11 @@ pub struct Hit {
 /// A starred moment of a meeting.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Moment {
     pub id: String,
     pub meeting_id: String,
@@ -287,6 +364,11 @@ pub struct Moment {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Folder {
     pub id: String,
     pub name: String,
@@ -298,6 +380,11 @@ pub struct Folder {
 /// A word in the user's dictionary.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Term {
     pub id: String,
     pub term: String,
@@ -309,6 +396,11 @@ pub struct Term {
 /// One correction inside an edit.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct WordChange {
     pub from: String,
     pub to: String,
@@ -318,6 +410,11 @@ named!(ExportFormat { Markdown = "md", Text = "txt", Srt = "srt" });
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Backup {
     pub path: String,
     /// The day it was made, such as "2026-12-30".
@@ -327,6 +424,11 @@ pub struct Backup {
 /// What a backup holds, after it was opened and checked.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct BackupCheck {
     pub meetings: u32,
     pub lines: u32,
@@ -335,6 +437,11 @@ pub struct BackupCheck {
 /// Bytes used, and how the backups are doing.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Storage {
     pub recordings: u64,
     pub database: u64,
@@ -347,6 +454,11 @@ pub struct Storage {
 /// The helper programs that run the models, with the arguments each one needs.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Helpers {
     pub speech: Vec<String>,
     pub voices: Vec<String>,
@@ -354,6 +466,11 @@ pub struct Helpers {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Level {
     pub track: Track,
     pub rms_dbfs: f32,
@@ -363,6 +480,11 @@ pub struct Level {
 /// 16 kHz sound for playback, one list per track.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(rename_all = "camelCase")
+)]
 pub struct Sound {
     pub mic: Vec<i16>,
     pub system: Vec<i16>,
@@ -370,6 +492,15 @@ pub struct Sound {
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(
+    feature = "web",
+    derive(serde::Serialize, serde::Deserialize, ts_rs::TS),
+    serde(
+        tag = "kind",
+        rename_all = "camelCase",
+        rename_all_fields = "camelCase"
+    )
+)]
 pub enum Event {
     RecordingState {
         meeting_id: String,

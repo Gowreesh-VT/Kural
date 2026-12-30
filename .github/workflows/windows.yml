@@ -36,6 +36,75 @@ jobs:
         if: always()
       - run: cargo test --workspace --exclude kural-swift --locked --no-fail-fast
         if: always()
+      - run: cargo test -p kural-engine --features web,download --locked
+        if: always()
+
+  # The recorder, the app and its installer, which is then installed and clicked through.
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/windows
+    env:
+      RUNTIME: onnxruntime-win-x64-1.32.0
+      RUNTIME_SHA256: aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127
+      # Then neither program needs Microsoft's runtime to be installed.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+            apps/windows/capture/target
+            apps/windows/src-tauri/target
+          key: app-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'apps/windows/**/Cargo.lock') }}
+      - run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      - run: npm install --global pnpm@10.34.8 && pnpm install --frozen-lockfile
+      - run: pnpm check && pnpm test && pnpm build
+      - run: cargo clippy --all-targets --locked -- -D warnings && cargo test --locked -- --nocapture
+        working-directory: apps/windows/capture
+      - run: cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+        working-directory: apps/windows/src-tauri
+      - run: cargo build --release --locked -p kural-worker
+        working-directory: engine
+      - name: Put the helper's files where the installer takes them from
+        working-directory: apps/windows/src-tauri
+        run: |
+          mkdir -p bin && cd bin
+          cp ../../../../engine/target/release/kural-worker.exe kural-worker-x86_64-pc-windows-msvc.exe
+          curl -fsSL --retry 3 -o runtime.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/$RUNTIME.zip"
+          echo "$RUNTIME_SHA256  runtime.zip" | sha256sum -c
+          7z e -y runtime.zip "$RUNTIME/lib/onnxruntime.dll" > /dev/null
+          studio="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath)"
+          redist="$(ls -d "$(cygpath "$studio")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"
+          cp "$redist"/{msvcp140,msvcp140_1,vcruntime140,vcruntime140_1}.dll .
+          ls -l
+      - run: pnpm tauri build --config src-tauri/tauri.installer.json
+      - name: Install it and click through it
+        run: |
+          setup="$(ls src-tauri/target/release/bundle/nsis/*-setup.exe)"
+          ls -l "$setup"
+          MSYS_NO_PATHCONV=1 "$setup" /S
+          ls -l "$(cygpath "$LOCALAPPDATA")/Kural"
+          node tests/installed.mjs "$LOCALAPPDATA\\Kural\\Kural.exe" pictures download
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Kural
+          path: |
+            apps/windows/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/windows/pictures
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Do PCs hear as well as Macs, and how long does it take without a graphics card?
   speech:

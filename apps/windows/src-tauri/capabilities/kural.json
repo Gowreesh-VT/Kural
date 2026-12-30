@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "kural",
+  "description": "Kural's own pages may only hear its events and call its own commands.",
+  "local": true,
+  "windows": ["main", "pill"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}
