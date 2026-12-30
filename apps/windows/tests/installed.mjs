@@ -1,4 +1,5 @@
-// Clicks through the installed app on a real Windows, through WebView2's own debugging port.
+// Clicks through the installed app on a real Windows, through WebView2's own debugging port, 9333.
+// The workflow opens that port with a setting on the test PC. The app itself never does.
 // node tests/installed.mjs <Kural.exe> <folder for pictures> [download]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -9,7 +10,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 mkdirSync(pictures, { recursive: true });
 
 function start() {
-  const app = spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333" }, stdio: "inherit" });
+  const app = spawn(exe, { stdio: "inherit" });
   app.on("exit", (code) => console.log("Kural ended with", code));
   return app;
 }
@@ -31,7 +32,7 @@ const waiting = new Map();
 const problems = [];
 
 async function connect(ends) {
-  const page = await until(`the page ${ends}`, async () => {
+  const page = await until(`the page ${ends ?? "of the main window"}`, async () => {
     const pages = await (await fetch("http://127.0.0.1:9333/json")).json();
     return pages.find((x) => x.type === "page" && (ends ? x.url.includes(ends) : !x.url.includes("pill")));
   }, 60);

@@ -89,20 +89,52 @@ jobs:
           cp "$redist"/{msvcp140,msvcp140_1,vcruntime140,vcruntime140_1}.dll .
           ls -l
       - run: pnpm tauri build --config src-tauri/tauri.installer.json
-      - name: Install it and click through it
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Kural
+          path: apps/windows/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # Installs what a friend would get, on a clean Windows, and clicks through it.
+  install:
+    needs: app
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Kural
+          path: setup
+      - name: Let the test see the app's page
+        # GitHub runs everything as administrator, and WebView2 then only listens to this setting.
+        shell: powershell
         run: |
-          setup="$(ls src-tauri/target/release/bundle/nsis/*-setup.exe)"
-          ls -l "$setup"
-          MSYS_NO_PATHCONV=1 "$setup" /S
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name 'Kural.exe' -Value '--remote-debugging-port=9333'
+      - run: |
+          MSYS_NO_PATHCONV=1 setup/*-setup.exe /S
           ls -l "$(cygpath "$LOCALAPPDATA")/Kural"
-          node tests/installed.mjs "$LOCALAPPDATA\\Kural\\Kural.exe" pictures download
+          node apps/windows/tests/installed.mjs "$LOCALAPPDATA\\Kural\\Kural.exe" pictures download
+      - if: failure()
+        run: |
+          tasklist | grep -iE "kural|webview" || true
+          ls -lR "$(cygpath "$LOCALAPPDATA")/Kural Library" | head -40 || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: Kural
-          path: |
-            apps/windows/src-tauri/target/release/bundle/nsis/*-setup.exe
-            apps/windows/pictures
+          name: pictures
+          path: pictures
           if-no-files-found: ignore
           retention-days: 14
 
