@@ -1,0 +1,21 @@
+[package]
+name = "kural-swift"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib"]
+
+[[bin]]
+name = "make-bindings"
+path = "src/bin.rs"
+
+[dependencies]
+kural-engine = { path = "../kural-engine", features = ["uniffi"] }
+kural-ring = { path = "../kural-ring" }
+uniffi = { version = "0.33", features = ["cli"] }
+
+[lints]
+workspace = true

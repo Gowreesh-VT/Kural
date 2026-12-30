@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>app.kural.mac</string>
+  <key>CFBundleName</key><string>Kural</string>
+  <key>CFBundleExecutable</key><string>Kural</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
+  <key>NSAccentColorName</key><string>AccentColor</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Kural shows your next meetings and names recordings after them. It never changes your calendar, and nothing leaves this Mac.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Kural records your side of the meeting. It stays on this Mac.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Kural records the other people in the meeting. It stays on this Mac.</string>
+</dict>
+</plist>

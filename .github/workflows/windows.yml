@@ -1,0 +1,38 @@
+name: Windows
+
+on:
+  push:
+    branches: [windows, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: engine-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      # kural-swift is only for the Mac app.
+      - run: cargo clippy --workspace --exclude kural-swift --all-targets --locked -- -D warnings
+        if: always()
+      - run: cargo test --workspace --exclude kural-swift --locked --no-fail-fast
+        if: always()

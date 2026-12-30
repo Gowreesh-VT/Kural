@@ -1,0 +1,18 @@
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["flex-mac"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+disallow_untyped_defs = true
+exclude = ["flex-mac", ".venv", "models"]
+
+[[tool.mypy.overrides]]
+module = ["sherpa_onnx.*", "mlx_whisper.*", "mlx.*", "onnxruntime.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

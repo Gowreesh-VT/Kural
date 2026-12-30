@@ -1,0 +1,20 @@
+# Words that are the same but written differently. One pair per line: a = b
+# Add a pair only if it is really the same spoken word. Don't put names or private words here:
+# this file is public. Spoken and written Tamil forms (பண்ணுங்க, பண்ணுங்கள்) are NOT the same.
+doubt = தாட்
+doubt = டவுட்
+ok = okay
+1 = one
+2 = two
+3 = three
+4 = four
+5 = five
+6 = six
+7 = seven
+8 = eight
+9 = nine
+10 = ten
+i = ஐ
+you = யூ
+who = ஹூ
+though = தோ

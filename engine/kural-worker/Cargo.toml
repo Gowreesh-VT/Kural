@@ -1,0 +1,13 @@
+[package]
+name = "kural-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
+sherpa-onnx = "2.0"
+
+[lints]
+workspace = true

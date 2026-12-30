@@ -1,0 +1,111 @@
+# Made-up calls for practice.py. The names are macOS voices. The first speaker is on the mic.
+
+call practice
+Vani: வணக்கம், இன்னைக்கு project update பத்தி பேசலாம்.
+Rishi: Sure. I finished the login page yesterday, but the database migration is still pending.
+Vani: Okay, நான் screen share பண்றேன். Can you see it?
+Tara: Yes, I can see it. The second page is not loading though.
+Vani: Refresh பண்ணுங்க, server restart ஆகிட்டு இருக்கு.
+Rishi: Now it is working. Who will test the payment feature?
+Vani: Payment feature நான் test பண்றேன். நாளைக்கு meeting முன்னாடி report அனுப்புறேன்.
+Tara: Great. Please also share the design file with the team.
+Vani: சரி, design file link group ல போடுறேன். வேற ஏதாவது doubt இருக்கா?
+Rishi: No, that is all from my side. Thank you.
+Vani: ஆமா, deadline Friday தான். எல்லாரும் code review முடிச்சிடுங்க.
+Tara: Okay, I will finish the code review by Thursday evening.
+
+call practice-long
+Vani: எல்லாருக்கும் வணக்கம். இன்னைக்கு release plan பத்தி பேசணும், அப்புறம் customer feedback பார்க்கலாம்.
+Geeta: வணக்கம். நான் join பண்ணிட்டேன், ஆனா என்னோட camera வேலை செய்யல.
+Rishi: Good morning everyone. I can hear you clearly, so let us start with the release plan.
+Aman: Morning. I have about forty minutes today, because I have another call after this one.
+Vani: சரி, அப்போ முதல்ல release பத்தி பேசலாம். Rishi, backend status என்ன?
+Rishi: The backend is almost ready. We moved all the user accounts to the new database last night, and nothing broke.
+Soumya: Migration முடிஞ்சதா? நேத்து ராத்திரி எனக்கு ஒரு error mail வந்துச்சு.
+Rishi: Yes, that error was from the old server. You can ignore it, because we are switching it off today.
+Soumya: சரி, அப்போ பரவாயில்ல. நான் அந்த mail delete பண்ணிடுறேன்.
+Tara: I have a question about the accounts. What happens to people who never confirmed their email address?
+Rishi: They will get a reminder. If they do not confirm it within two weeks, the account is removed.
+Vani: ரெண்டு வாரம் போதுமா? நிறைய பேர் mail பார்க்கவே மாட்டாங்க.
+Geeta: ஆமா, எங்க customers பாதி பேர் phone ல தான் பார்க்குறாங்க. ஒரு மாசம் கொடுக்கலாம்.
+Daniel: I agree with that. A month is safer, and it does not cost us anything to wait.
+Vani: Okay, அப்போ ஒரு மாசம் fix பண்ணிக்கலாம். Aman, mobile app எப்படி போகுது?
+Aman: The mobile app is slower than I want. Opening the home screen takes three seconds on an old phone.
+Aman: I think the pictures are too large. We are sending the full size image even for a small icon.
+Soumya: Image size குறைச்சா quality போயிடுமா? Design team அதுக்கு ஒத்துக்க மாட்டாங்க.
+Aman: No, you will not notice any difference on a small screen. I can show you both versions tomorrow.
+Vani: நல்ல idea. நாளைக்கு demo காட்டுங்க, பார்த்துட்டு முடிவு பண்ணலாம்.
+Tara: Can we also fix the search box? Three customers told me that it closes when they start typing.
+Aman: That is a known problem. It happens only when the keyboard language is changed in the middle.
+Geeta: எனக்கும் அதே problem வந்துச்சு. தமிழ் keyboard போட்டா search box மூடிடுது.
+Aman: Thank you, that helps a lot. I will test it with the Tamil keyboard this afternoon.
+Vani: சரி. அடுத்தது customer feedback. Geeta, நீங்க சொல்லுங்க.
+Geeta: இந்த வாரம் பன்னிரண்டு customers கிட்ட பேசினேன். பெரும்பாலும் எல்லாருக்கும் புது design பிடிச்சிருக்கு.
+Geeta: ஆனா payment page ரொம்ப confusing ஆ இருக்குன்னு நாலு பேர் சொன்னாங்க. Button எங்க இருக்குன்னு தெரியல.
+Daniel: Do you know which button they meant? There are two of them on that page.
+Geeta: கீழ இருக்கிற confirm button. Phone ல scroll பண்ணினா தான் தெரியுது.
+Tara: I noticed the same thing. We should keep that button at the bottom of the screen all the time.
+Daniel: That is easy to change. I can send a new design before lunch on Wednesday.
+Vani: சூப்பர். Wednesday குள்ள design வந்தா, Friday release ல சேர்த்துடலாம்.
+Rishi: Please be careful with Friday. If something breaks, nobody will be here on the weekend to fix it.
+Soumya: அது உண்மை தான். போன தடவை சனிக்கிழமை முழுக்க நான் தான் support பண்ணினேன்.
+Vani: சரி, அப்போ Monday காலையில release பண்ணலாம். யாருக்காவது problem இருக்கா?
+Daniel: Monday works for me. I will be travelling in the evening, but the morning is fine.
+Aman: Monday is good. It also gives me two more days to test the application on older phones.
+Soumya: Testing க்கு எனக்கு ஒரு புது phone வேணும். பழைய phone battery சீக்கிரம் தீர்ந்துடுது.
+Vani: Office ல ஒரு extra phone இருக்கு. நான் நாளைக்கு எடுத்துட்டு வரேன்.
+Tara: Before we move on, who is writing the help pages? The current ones still show the old screens.
+Vani: அத நான் மறந்துட்டேன். Soumya, உங்களால எழுத முடியுமா?
+Soumya: எழுதலாம், ஆனா English ல யாராவது check பண்ணணும். வியாழக்கிழமை முதல் draft அனுப்புறேன்.
+Tara: I am happy to check the English. Just share the document with me when the draft is ready.
+Rishi: I also need help with the server cost. The bill went up by twenty percent this month.
+Daniel: That is a big jump. Do we know what caused it, or are we still guessing?
+Rishi: Mostly storage. We keep every backup forever, and nobody has ever cleaned up the old ones.
+Vani: பழைய backup எல்லாம் எதுக்கு? மூணு மாசத்துக்கு மேல இருக்கிறத delete பண்ணிடலாமே.
+Geeta: Delete பண்றதுக்கு முன்னாடி finance team கிட்ட கேளுங்க. அவங்களுக்கு ஒரு வருஷம் records வேணும்.
+Rishi: Good point. I will ask the finance team first, and then remove only what they do not need.
+Vani: சரி, அது நல்லது. Rishi, next week அதோட update குடுங்க.
+Aman: I have one more thing. The new intern starts on Tuesday, and someone should show her around.
+Geeta: நான் பார்த்துக்குறேன். முதல் நாள் laptop, email, எல்லாம் ready பண்ணிடலாம்.
+Tara: That is kind of you. I can take her through the design files on Wednesday morning.
+Vani: ரொம்ப நன்றி. அப்போ சுருக்கமா சொல்றேன், எல்லாரும் கவனிங்க.
+Vani: Release Monday காலையில. Daniel புது payment design அனுப்புவாங்க, Aman picture size குறைப்பாங்க.
+Vani: Soumya help pages எழுதுவாங்க, Tara அத check பண்ணுவாங்க. Rishi finance team கிட்ட பேசுவாங்க.
+Daniel: That matches my notes. Could you also send it in the group, so that nobody forgets?
+Vani: கண்டிப்பா, meeting முடிஞ்சதும் group ல போடுறேன்.
+Soumya: அடுத்த meeting எப்போ? வெள்ளிக்கிழமை எனக்கு leave, அதனால தான் கேக்குறேன்.
+Vani: வியாழக்கிழமை சாயங்காலம் நாலு மணிக்கு வெச்சுக்கலாம். எல்லாருக்கும் okay வா?
+Rishi: Four works for me. Please send the invitation, because my calendar is getting full.
+Aman: Same here. Thank you everyone, I have to leave for my next call now.
+Geeta: சரி, எல்லாருக்கும் நன்றி. ஏதாவது வேணும்னா எனக்கு message பண்ணுங்க.
+Tara: Thank you all. This was a useful meeting, and I will send my comments tonight.
+Vani: நன்றி, வியாழக்கிழமை பார்க்கலாம். Bye.
+
+call practice-second
+Vani: வணக்கம், கேக்குதா? இன்னைக்கு college event பத்தி பேசலாம்.
+Geeta: கேக்குது, சொல்லுங்க. நான் hall booking பத்தி விசாரிச்சுட்டேன்.
+Samantha: Hello, this is my first meeting with this group, so please tell me if I miss something.
+Vani: Welcome. பயப்படாதீங்க, எல்லாமே simple தான். Geeta, hall கிடைச்சுதா?
+Geeta: பெரிய hall கிடைக்கல. சின்ன hall ல நூறு பேர் தான் உட்கார முடியும்.
+Rishi: A hundred seats is not enough. Last year we had almost two hundred people in the audience.
+Lekha: அப்போ வெளியில ground ல நடத்தலாமா? மழை வந்தா மட்டும் தான் problem.
+Karen: I would not take that risk in December. The rain ruined our music show two years ago.
+Lekha: சரி, அப்போ ரெண்டு session ஆ பிரிக்கலாம். காலையில ஒண்ணு, சாயங்காலம் ஒண்ணு.
+Vani: அது நல்ல idea. ஒரே hall ல ரெண்டு தடவை நடத்தினா எல்லாரும் வரலாம்.
+Tara: Two sessions means we need twice as many volunteers. How many people have signed up so far?
+Samantha: I checked the form this morning. Fifteen people have signed up, and six of them are free all day.
+Geeta: இன்னும் பத்து பேர் வேணும். நான் எங்க class group ல message போடுறேன்.
+Rishi: I can ask the people who helped last year. Most of them already know how the sound system works.
+Vani: சூப்பர். Budget எவ்வளவு இருக்கு? Food க்கு தனியா காசு வேணும்.
+Karen: We have enough money for snacks and tea, but not for a full lunch for everybody.
+Lekha: Snacks போதும். எங்க வீட்டு பக்கத்துல ஒரு நல்ல கடை இருக்கு, discount கேட்டு பார்க்குறேன்.
+Tara: Please get the price in writing. We had an argument with the shop about the bill last time.
+Lekha: கண்டிப்பா, bill வாங்கிட்டு photo எடுத்து அனுப்புறேன்.
+Samantha: What about the posters? I have some free time this week, and I enjoy drawing.
+Vani: Poster நீங்களே பண்ணுங்க. தமிழ் ல ஒண்ணு, English ல ஒண்ணு வேணும்.
+Geeta: தமிழ் spelling நான் check பண்றேன். போன வருஷம் poster ல தப்பு இருந்துச்சு.
+Karen: Remember to put the date and the place in large letters. People always ask me about that.
+Rishi: And please add the link to the registration form, so that we can count the guests.
+Vani: சரி, எல்லாம் எழுதிக்கிட்டேன். ஞாயிற்றுக்கிழமை மறுபடியும் பேசலாம்.
+Tara: Sunday is fine for me. I will finish the volunteer list before that.
+Lekha: சரி, பார்க்கலாம். கடைக்காரர் கிட்ட பேசிட்டு உங்களுக்கு call பண்றேன்.

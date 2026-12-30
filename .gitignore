@@ -1,0 +1,33 @@
+# System
+.DS_Store
+
+# Private: never commit recordings, transcripts, voice prints or tokens
+eval/recordings/
+eval/references/
+eval/output/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# Models and builds
+models/
+!engine/kural-engine/src/models/
+target/
+DerivedData/
+.build/
+node_modules/
+.next/
+out/
+.venv/
+__pycache__/
+docs/
+RESEARCH_ANSWERS.md
+
+# Internal notes on another company's app. This repo is public, so keep it local
+# until the owner decides otherwise.
+ARCHITECTURE.md
+
+# Written by apps/mac/build.sh
+apps/mac/Generated/
