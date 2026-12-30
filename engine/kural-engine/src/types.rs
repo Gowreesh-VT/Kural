@@ -141,7 +141,8 @@ impl Default for Settings {
             consent_given: false,
             letters: Letters::Tamil,
             shortcut: if cfg!(windows) {
-                "Super+Alt+M"
+                // Win+Alt+M is taken by Windows' own Game Bar.
+                "Control+Alt+K"
             } else {
                 "Alt+M"
             }

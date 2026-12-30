@@ -163,7 +163,7 @@ jobs:
         id: files
         with:
           path: downloads
-          key: speech-files-1
+          key: speech-files-2
       - if: steps.files.outputs.cache-hit != 'true'
         run: |
           mkdir -p downloads/original && cd downloads
@@ -171,7 +171,12 @@ jobs:
           for file in encoder.onnx decoder.onnx bodhan_vocab.json; do
             curl -fsSL --retry 3 -o "original/$file" "$MODEL/$file"
           done
+          mkdir -p voices
+          curl -fsSL --retry 3 -o voices/parts.onnx https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx
+          curl -fsSL --retry 3 -o voices/voice.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
           sha256sum -c <<EOF
+          220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079  voices/parts.onnx
+          ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b  voices/voice.onnx
           $RUNTIME_SHA256  runtime.zip
           3cdc9d8f1308a9d37023989fe712b8bdf87b7ada29135c71ca2d5c4bce360a65  original/encoder.onnx
           5ec5a8046366b880e49f24b99f4079127af188fbc0345a1900712f141703f124  original/decoder.onnx
@@ -179,10 +184,11 @@ jobs:
           EOF
           7z e -y runtime.zip "$RUNTIME/lib/onnxruntime.dll" > /dev/null
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo build --release --locked -p kural-worker
+      - run: cargo build --release --locked -p kural-worker -p kural-cli
         working-directory: engine
       - run: |
           cp downloads/onnxruntime.dll engine/target/release/
           time engine/target/release/kural-worker prepare downloads/original ready
           powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name"
           PYTHONUTF8=1 python eval/windows_speech.py engine/target/release/kural-worker.exe ready
+          PYTHONUTF8=1 python eval/windows_call.py engine/target/release/kural-cli.exe engine/target/release/kural-worker.exe ready downloads/voices

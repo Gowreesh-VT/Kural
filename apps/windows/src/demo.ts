@@ -6,7 +6,7 @@ const today = new Date().setHours(16, 0, 0, 0);
 const look = typeof location === "undefined" ? new URLSearchParams() : new URLSearchParams(location.search);
 
 const settings: Settings = {
-  maxHours: 2, consentGiven: !look.has("welcome"), letters: "tamil", shortcut: "Super+Alt+M", keepAudioDays: 0, backupFolder: null, backupAudio: false,
+  maxHours: 2, consentGiven: !look.has("welcome"), letters: "tamil", shortcut: "Control+Alt+K", keepAudioDays: 0, backupFolder: null, backupAudio: false,
   showUnclear: true, detectCalls: false, autoStart: false, neverAsk: [], calendar: false, starShortcut: "",
 };
 let state: State = { settings, prefs: { name: "Arun", microphone: null, theme: look.has("dark") ? "dark" : "light", textSize: 15 }, canTranscribe: !look.has("welcome"), shortcutTaken: false, folder: "C:\\Users\\Arun\\AppData\\Local\\Kural Library" };

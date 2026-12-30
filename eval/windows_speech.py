@@ -37,14 +37,26 @@ SPEAK = """
 Add-Type -AssemblyName System.Speech
 $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, 'Sixteen', 'Mono')
+$voices = @($voice.GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object { $_.VoiceInfo.Name })
 $i = 0
 foreach ($line in Get-Content -Encoding UTF8 lines.txt) {
+    if ($env:TWO_VOICES) { $voice.SelectVoice($voices[$i % [Math]::Min(2, $voices.Count)]) }
     $voice.SetOutputToWaveFile((Join-Path $PWD "$i.wav"), $format)
     $voice.Speak($line)
     $i++
 }
 $voice.Dispose()
+"$($voices.Count) voices"
 """
+
+
+def speak(folder: Path, two_voices: bool = False) -> tuple[list[Path], int]:
+    """Reads the sentences aloud into files. Also tells how many voices this Windows has."""
+    (folder / "lines.txt").write_text("\n".join(SENTENCES), encoding="utf-8")
+    environment = os.environ | ({"TWO_VOICES": "1"} if two_voices else {})
+    command = ["powershell", "-NoProfile", "-Command", SPEAK]
+    said = subprocess.run(command, cwd=folder, env=environment, check=True, capture_output=True, text=True).stdout
+    return [folder / f"{i}.wav" for i in range(len(SENTENCES))], int(said.split()[-2])
 
 
 def words(text: str) -> list[str]:
@@ -98,10 +110,7 @@ def main() -> None:
     helper, *models = sys.argv[1:]
     print(f"{os.cpu_count()} processor threads")
     with tempfile.TemporaryDirectory() as name:
-        folder = Path(name)
-        (folder / "lines.txt").write_text("\n".join(SENTENCES), encoding="utf-8")
-        subprocess.run(["powershell", "-NoProfile", "-Command", SPEAK], cwd=folder, check=True)
-        clips = [folder / f"{i}.wav" for i in range(len(SENTENCES))]
+        clips, _ = speak(Path(name))
         length = sum(map(plain_wav, clips))
         share = [check(helper, model, clips, length) for model in models]
     if share[-1] > MOST_ERRORS:

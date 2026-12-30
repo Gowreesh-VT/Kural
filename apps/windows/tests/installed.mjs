@@ -80,6 +80,7 @@ const type = async (field, text) => {
 let app = start();
 await connect();
 await shows("Welcome to Kural");
+assert.equal((await kural("state")).shortcutTaken, false, "Windows or another program has the first shortcut");
 console.log("This PC:", await kural("this_pc"), "microphones:", (await kural("microphones")).length);
 await picture("1-welcome");
 await type("Your name", "Arun");

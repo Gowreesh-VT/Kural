@@ -23,7 +23,7 @@ export function Meetings() {
     who: useShown((x) => x.who),
     people: useShown((x) => x.people),
   };
-  const shortcut = useShown((x) => x.state!.settings.shortcut);
+  const shortcut = useShown((x) => (x.state!.shortcutTaken ? "" : x.state!.settings.shortcut));
   const search = useRef<HTMLDivElement>(null);
   const [chosen, choose] = useState<string | null>(null);
   const shown = meetings.filter((x) => x.id !== live?.id);
@@ -172,7 +172,7 @@ function Status({ meeting }: { meeting: Meeting }) {
 
 function Record() {
   const busy = useShown((x) => x.busy);
-  const shortcut = useShown((x) => x.state!.settings.shortcut);
+  const shortcut = useShown((x) => (x.state!.shortcutTaken ? "" : x.state!.settings.shortcut));
   const part = "flex h-8 items-center transition-opacity duration-150 hover:opacity-85";
   return (
     <div className={join("flex shrink-0 items-center rounded-full bg-fill font-medium text-white", busy && "pointer-events-none opacity-50")}>
