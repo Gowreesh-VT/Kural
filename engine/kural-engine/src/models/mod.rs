@@ -17,9 +17,14 @@ const SPEECH: &str = "indic-transcribe-flex-int8/1";
 const PARTS: &str = "pyannote-segmentation/3.0/model.onnx";
 const VOICE: &str = "wespeaker-resnet34-lm/1/model.onnx";
 /// The files of the speech model once it is ready.
-const SPEECH_FILES: [&str; 3] = ["encoder.onnx", "decoder.onnx", "bodhan_vocab.json"];
+const SPEECH_FILES: [&str; 4] = [
+    "encoder.onnx",
+    "cross.onnx",
+    "decoder.onnx",
+    "bodhan_vocab.json",
+];
 /// Room for getting the speech model ready, besides what is downloaded.
-const READY_BYTES: u64 = 1_800_000_000;
+const READY_BYTES: u64 = 2_300_000_000;
 
 macro_rules! flex {
     ($file:literal) => {

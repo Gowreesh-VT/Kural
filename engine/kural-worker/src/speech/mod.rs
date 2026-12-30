@@ -4,6 +4,7 @@ mod check;
 mod flex;
 mod frontend;
 mod prepare;
+mod remember;
 
 use std::path::Path;
 
@@ -88,9 +89,11 @@ fn answer(line: &str, transcribe: impl FnOnce(&[f32]) -> Result<Heard, &'static 
 pub fn prepare(from: &str, to: &str) {
     let ready = std::fs::create_dir_all(to).and_then(|()| {
         let (from, to) = (Path::new(from), Path::new(to));
-        for name in ["encoder.onnx", "decoder.onnx"] {
-            prepare::rewrite(&from.join(name), &to.join(name))?;
-        }
+        prepare::rewrite(&from.join("encoder.onnx"), &to.join("encoder.onnx"))?;
+        let whole = to.join("whole.onnx");
+        prepare::rewrite(&from.join("decoder.onnx"), &whole)?;
+        remember::split(&whole, &to.join("cross.onnx"), &to.join("decoder.onnx"))?;
+        std::fs::remove_file(whole)?;
         std::fs::copy(from.join(flex::PIECES), to.join(flex::PIECES)).map(drop)
     });
     if let Err(error) = ready {

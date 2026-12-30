@@ -8,6 +8,7 @@
 //! An ONNX file is a protobuf message. Only the few fields used here are read, and everything
 //! else is copied as it is.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufWriter, Error, ErrorKind, Result, Write};
@@ -19,24 +20,24 @@ const INT8: u64 = 3;
 const FLOAT: u64 = 1;
 const UINT8: u64 = 2;
 
-fn damaged() -> Error {
+pub(super) fn damaged() -> Error {
     Error::new(ErrorKind::InvalidData, "not the expected model")
 }
 
 // Reading
 
 #[derive(Clone, Copy)]
-enum Value<'a> {
+pub(super) enum Value<'a> {
     Number(u64),
     Bytes(&'a [u8]),
 }
 
 /// One field: its number, its value and all its bytes.
-type Field<'a> = (u64, Value<'a>, &'a [u8]);
+pub(super) type Field<'a> = (u64, Value<'a>, &'a [u8]);
 
-struct Fields<'a>(&'a [u8]);
+pub(super) struct Fields<'a>(pub(super) &'a [u8]);
 
-fn number(bytes: &mut &[u8]) -> Option<u64> {
+pub(super) fn number(bytes: &mut &[u8]) -> Option<u64> {
     let mut value = 0;
     for shift in (0..64).step_by(7) {
         let (&byte, rest) = bytes.split_first()?;
@@ -80,7 +81,7 @@ impl<'a> Iterator for Fields<'a> {
     }
 }
 
-fn word(value: Value<'_>) -> Result<&str> {
+pub(super) fn word(value: Value<'_>) -> Result<&str> {
     match value {
         Value::Bytes(bytes) => std::str::from_utf8(bytes).map_err(|_| damaged()),
         Value::Number(_) => Err(damaged()),
@@ -88,14 +89,14 @@ fn word(value: Value<'_>) -> Result<&str> {
 }
 
 #[derive(Default)]
-struct Node<'a> {
-    inputs: Vec<&'a str>,
-    outputs: Vec<&'a str>,
-    kind: &'a str,
+pub(super) struct Node<'a> {
+    pub(super) inputs: Vec<&'a str>,
+    pub(super) outputs: Vec<&'a str>,
+    pub(super) kind: &'a str,
 }
 
 impl<'a> Node<'a> {
-    fn read(bytes: &'a [u8]) -> Result<Self> {
+    pub(super) fn read(bytes: &'a [u8]) -> Result<Self> {
         let mut node = Self::default();
         for field in Fields(bytes) {
             match field? {
@@ -110,15 +111,15 @@ impl<'a> Node<'a> {
 }
 
 #[derive(Default)]
-struct Tensor<'a> {
-    name: &'a str,
+pub(super) struct Tensor<'a> {
+    pub(super) name: &'a str,
     kind: u64,
     shape: Vec<usize>,
     raw: &'a [u8],
 }
 
 impl<'a> Tensor<'a> {
-    fn read(bytes: &'a [u8]) -> Result<Self> {
+    pub(super) fn read(bytes: &'a [u8]) -> Result<Self> {
         let mut tensor = Self::default();
         for field in Fields(bytes) {
             match field? {
@@ -150,18 +151,18 @@ fn put_number(out: &mut Vec<u8>, mut value: u64) {
     out.push(value as u8);
 }
 
-fn put_value(out: &mut Vec<u8>, field: u64, value: u64) {
+pub(super) fn put_value(out: &mut Vec<u8>, field: u64, value: u64) {
     put_number(out, field << 3);
     put_number(out, value);
 }
 
-fn put_bytes(out: &mut Vec<u8>, field: u64, value: &[u8]) {
+pub(super) fn put_bytes(out: &mut Vec<u8>, field: u64, value: &[u8]) {
     put_number(out, field << 3 | 2);
     put_number(out, value.len() as u64);
     out.extend(value);
 }
 
-fn tensor(name: &str, kind: u64, shape: &[usize], raw: &[u8]) -> Vec<u8> {
+pub(super) fn tensor(name: &str, kind: u64, shape: &[usize], raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len() + 100);
     for &size in shape {
         put_value(&mut out, 1, size as u64);
@@ -329,7 +330,7 @@ pub fn rewrite(from: &Path, to: &Path) -> Result<()> {
         return Err(damaged());
     }
 
-    let mut parts: Vec<(u64, std::borrow::Cow<[u8]>)> = Vec::new();
+    let mut parts: Vec<(u64, Cow<[u8]>)> = Vec::new();
     let mut place = 0;
     for field in Fields(graph) {
         match field? {
@@ -362,6 +363,11 @@ pub fn rewrite(from: &Path, to: &Path) -> Result<()> {
             (_, Value::Number(_), _) => return Err(damaged()),
         }
     }
+    write(to, &head, &parts)
+}
+
+/// Writes a model: everything besides the graph, then the graph's parts.
+pub(super) fn write(to: &Path, head: &[u8], parts: &[(u64, Cow<[u8]>)]) -> Result<()> {
     let start = |field: u64, size: usize| {
         let mut out = Vec::new();
         put_number(&mut out, field << 3 | 2);
@@ -374,21 +380,21 @@ pub fn rewrite(from: &Path, to: &Path) -> Result<()> {
         .sum();
     let unfinished = to.with_extension("part");
     let mut file = BufWriter::new(File::create(&unfinished)?);
-    file.write_all(&head)?;
+    file.write_all(head)?;
     file.write_all(&start(7, size))?;
     for (field, part) in parts {
-        file.write_all(&start(field, part.len()))?;
-        file.write_all(&part)?;
+        file.write_all(&start(*field, part.len()))?;
+        file.write_all(part)?;
     }
     file.into_inner()?.sync_all()?;
     std::fs::rename(unfinished, to)
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
-    fn node(kind: &str, inputs: &[&str], outputs: &[&str]) -> Vec<u8> {
+    pub(in crate::speech) fn node(kind: &str, inputs: &[&str], outputs: &[&str]) -> Vec<u8> {
         let mut out = Vec::new();
         inputs
             .iter()

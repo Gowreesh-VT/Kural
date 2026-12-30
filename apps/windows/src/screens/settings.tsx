@@ -263,7 +263,7 @@ function About() {
       <div className="py-3 text-small text-quiet select-text">
         <p>Built with Indic-Transcribe-Flex from Bodhan AI / AI4Bharat, under the Indic Open Model License v1.0.</p>
         <p>NVIDIA Canary-1B-v2, under CC BY 4.0. Voice separation and voice prints: pyannote segmentation (MIT) and WeSpeaker (CC BY 4.0).</p>
-        <p>Inter and Noto Sans Tamil, under the SIL Open Font License 1.1.</p>
+        <p>ONNX Runtime (MIT) and sherpa-onnx (Apache 2.0). Inter and Noto Sans Tamil, under the SIL Open Font License 1.1.</p>
       </div>
     </Part>
   );

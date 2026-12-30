@@ -1,14 +1,16 @@
 //! Indic-Transcribe Flex on ONNX Runtime, on the processor.
 
+use std::borrow::Cow;
 use std::error::Error;
 use std::path::Path;
 
-use ort::session::Session;
 use ort::session::builder::{AutoDevicePolicy, GraphOptimizationLevel};
-use ort::value::{Tensor, TensorRef};
+use ort::session::{Session, SessionInputValue};
+use ort::value::{DynValue, Tensor};
 
 use super::Heard;
 use super::frontend::Frontend;
+use super::remember::{MASK, NOW, PAST, PLACES};
 
 /// `<|startofcontext|><|startoftranscript|><|emo:undefined|><|ta|><|ta|><|pnc|><|itn|>...`: Tamil,
 /// with English words in English letters. Its own default (Hindi) writes Tamil in Hindi letters.
@@ -19,9 +21,13 @@ const END: i64 = 3;
 /// Pieces below this are signs, not text.
 const FIRST_PIECE: i64 = 1152;
 const MOST_PIECES: usize = 256;
+/// Added to the score of a piece that comes later, so that it isn't looked at. The model's own.
+const HIDDEN: f32 = -10_000.0;
 
 pub struct Flex {
     encoder: Session,
+    /// Goes through what was heard, once.
+    cross: Session,
     decoder: Session,
     pieces: Vec<String>,
     frontend: Frontend,
@@ -42,6 +48,7 @@ impl Flex {
         let pieces = std::fs::read(folder.join(PIECES))?;
         Ok(Self {
             encoder: load("encoder.onnx")?,
+            cross: load("cross.onnx")?,
             decoder: load("decoder.onnx")?,
             pieces: serde_json::from_slice(&pieces)?,
             frontend: Frontend::new(),
@@ -60,14 +67,65 @@ impl Flex {
     fn decode(&mut self, samples: &[f32]) -> Result<Option<Heard>, Box<dyn Error>> {
         let (mel, frames) = self.frontend.compute(samples);
         let mel = Tensor::from_array(([1, mel.len() / frames, frames], mel))?;
-        let heard = self.encoder.run(ort::inputs!["feats" => mel])?;
+        let sound = self.encoder.run(ort::inputs!["feats" => mel])?;
+        let width = sound[0].shape().last().copied().unwrap_or(0);
+        let heard = self.cross.run(ort::inputs![&sound[0]])?;
+        let heard: Vec<(&str, _)> = heard.iter().collect();
+
+        // What was worked out for the earlier pieces: nothing yet.
+        let heads = heard.first().ok_or("nothing heard")?.1.shape()[1];
+        let each = width / heads;
+        let mut past: Vec<(String, DynValue)> = Vec::new();
+        for input in self.decoder.inputs() {
+            if let Some(name) = input.name().strip_prefix(PAST) {
+                let size = if name.starts_with("keys") {
+                    [each, 0]
+                } else {
+                    [0, each]
+                };
+                let empty = Tensor::from_array(([1, heads, size[0], size[1]], Vec::<f32>::new()))?;
+                past.push((name.to_owned(), empty.into_dyn()));
+            }
+        }
+
         let mut ids = PROMPT.to_vec();
         let mut sure = Vec::new();
+        let mut done = 0;
         while sure.len() < MOST_PIECES {
-            let so_far = TensorRef::from_array_view(([1, ids.len()], ids.as_slice()))?;
-            let inputs = ort::inputs!["input_ids" => so_far, "encoder_hidden_states" => &heard[0]];
-            let next = self.decoder.run(inputs)?;
-            let (_, scores) = next[0].try_extract_tensor::<f32>()?;
+            let (new, all) = (ids.len() - done, ids.len());
+            let places: Vec<i64> = (done as i64..all as i64).collect();
+            let mask =
+                (done..all).flat_map(|i| (0..all).map(move |j| if j > i { HIDDEN } else { 0.0 }));
+            let mask = Tensor::from_array(([1, 1, new, all], mask.collect::<Vec<f32>>()))?;
+            let mut inputs: Vec<(Cow<str>, SessionInputValue)> = vec![
+                (
+                    "input_ids".into(),
+                    Tensor::from_array(([1, new], ids[done..].to_vec()))?.into(),
+                ),
+                (
+                    PLACES.into(),
+                    Tensor::from_array(([1, new], places))?.into(),
+                ),
+                (MASK.into(), mask.into()),
+            ];
+            inputs.extend(
+                heard
+                    .iter()
+                    .map(|(name, value)| ((*name).into(), (&**value).into())),
+            );
+            inputs.extend(
+                past.iter()
+                    .map(|(name, value)| (format!("{PAST}{name}").into(), value.into())),
+            );
+            let mut next = self.decoder.run(inputs)?;
+            for (name, value) in &mut past {
+                *value = next
+                    .remove(format!("{NOW}{name}"))
+                    .ok_or("nothing to remember")?;
+            }
+            done = all;
+
+            let (_, scores) = next["logits"].try_extract_tensor::<f32>()?;
             let last = &scores[scores.len().saturating_sub(self.pieces.len())..];
             let (id, share) = best(last).ok_or("no scores")?;
             if id as i64 == END {

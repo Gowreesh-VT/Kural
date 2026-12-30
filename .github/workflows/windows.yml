@@ -83,7 +83,7 @@ jobs:
           cp ../../../../engine/target/release/kural-worker.exe kural-worker-x86_64-pc-windows-msvc.exe
           curl -fsSL --retry 3 -o runtime.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/$RUNTIME.zip"
           echo "$RUNTIME_SHA256  runtime.zip" | sha256sum -c
-          7z e -y runtime.zip "$RUNTIME/lib/onnxruntime.dll" > /dev/null
+          7z e -y runtime.zip "$RUNTIME/lib/onnxruntime.dll" "$RUNTIME/LICENSE" "$RUNTIME/ThirdPartyNotices.txt" > /dev/null
           studio="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath)"
           redist="$(ls -d "$(cygpath "$studio")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | tail -1)"
           cp "$redist"/{msvcp140,msvcp140_1,vcruntime140,vcruntime140_1}.dll .
@@ -153,4 +153,4 @@ jobs:
           cp downloads/onnxruntime.dll engine/target/release/
           time engine/target/release/kural-worker prepare downloads/original ready
           powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name"
-          PYTHONUTF8=1 python eval/windows_speech.py engine/target/release/kural-worker.exe downloads/original ready
+          PYTHONUTF8=1 python eval/windows_speech.py engine/target/release/kural-worker.exe ready
