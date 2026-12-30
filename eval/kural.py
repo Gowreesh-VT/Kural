@@ -5,6 +5,7 @@
   python3.11 eval/kural.py practice practice-second
 
 The whole call is handed over at once, so the time shown is with no help from work done during the call.
+With --windows the speech model is the one for Windows (ONNX, on the processor), in the Rust helper.
 With --live it is the time a user would wait after a real call.
 """
 
@@ -23,6 +24,7 @@ ROOT = data.EVAL.parent
 SPEECH = ROOT / "apps/mac/Worker/.build/release/kural-worker"
 FLEX = Path.home() / ".cache/muesli/models/indic-transcribe-flex-coreml-int8"
 MODELS = data.EVAL / "models"
+WINDOWS_FLEX = Path(os.environ.get("KURAL_WINDOWS_FLEX", MODELS / "indic-transcribe-flex-int8-pc"))
 VOICES = (
     ROOT / "engine/target/release/kural-worker",
     MODELS / "sherpa-onnx-pyannote-segmentation-3-0/model.onnx",
@@ -35,12 +37,13 @@ def main() -> None:
     parser.add_argument("recordings", nargs="+", choices=(*data.PRACTICE, *data.CHOOSING, *data.FINAL))
     parser.add_argument("--threshold", default="0.5", help="for speakers; lower finds more people")
     parser.add_argument("--step", default="0.25", help="for speakers; smaller is slower")
+    parser.add_argument("--windows", action="store_true", help="use the speech helper and model for Windows")
     parser.add_argument("--live", action="store_true", help="time only what is left when a call ends")
     parser.add_argument("--final", action="store_true", help="allow 5 and 6; use once, after choosing")
     args = parser.parse_args()
     data.check_final(args.recordings, args.final)
     environment = os.environ | {
-        "KURAL_SPEECH": f"{SPEECH} {FLEX}",
+        "KURAL_SPEECH": f"{VOICES[0]} speech {WINDOWS_FLEX}" if args.windows else f"{SPEECH} {FLEX}",
         "KURAL_VOICES": " ".join(map(str, (*VOICES, args.threshold, args.step))),
     }
     if args.live:
@@ -73,14 +76,14 @@ def main() -> None:
         folder_out = data.OUTPUT / recording
         folder_out.mkdir(parents=True, exist_ok=True)
         run = {
-            "engine": "kural",
+            "engine": "kural-windows" if args.windows else "kural",
             "audio_seconds": sum(p["end"] - p["start"] for p in pieces),
             "load_seconds": 0,
             "seconds": result["seconds"],
             "peak_memory_gb": 0,
             "pieces": pieces,
         }
-        path = folder_out / f"run-kural--{args.threshold}--{args.step}.json"
+        path = folder_out / f"run-{run['engine']}--{args.threshold}--{args.step}.json"
         path.write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

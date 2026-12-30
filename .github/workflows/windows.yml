@@ -36,3 +36,52 @@ jobs:
         if: always()
       - run: cargo test --workspace --exclude kural-swift --locked --no-fail-fast
         if: always()
+
+  # Do PCs hear as well as Macs, and how long does it take without a graphics card?
+  speech:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUNTIME: onnxruntime-win-x64-1.32.0
+      RUNTIME_SHA256: aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127
+      MODEL: https://huggingface.co/adidsh/indic-transcribe-flex-int8-onnx/resolve/a6d9314a47071c848df2ad7c3050c79617d6a9a7/model
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: speech-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: files
+        with:
+          path: downloads
+          key: speech-files-1
+      - if: steps.files.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p downloads/original && cd downloads
+          curl -fsSL --retry 3 -o runtime.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/$RUNTIME.zip"
+          for file in encoder.onnx decoder.onnx bodhan_vocab.json; do
+            curl -fsSL --retry 3 -o "original/$file" "$MODEL/$file"
+          done
+          sha256sum -c <<EOF
+          $RUNTIME_SHA256  runtime.zip
+          3cdc9d8f1308a9d37023989fe712b8bdf87b7ada29135c71ca2d5c4bce360a65  original/encoder.onnx
+          5ec5a8046366b880e49f24b99f4079127af188fbc0345a1900712f141703f124  original/decoder.onnx
+          571fa2fac0efa0cb7c4196cb17e899560cf0c91510f7f2d739243d3766d5fb44  original/bodhan_vocab.json
+          EOF
+          7z e -y runtime.zip "$RUNTIME/lib/onnxruntime.dll" > /dev/null
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p kural-worker
+        working-directory: engine
+      - run: |
+          cp downloads/onnxruntime.dll engine/target/release/
+          time engine/target/release/kural-worker prepare downloads/original ready
+          powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name"
+          PYTHONUTF8=1 python eval/windows_speech.py engine/target/release/kural-worker.exe downloads/original ready

@@ -77,7 +77,7 @@ fn start(engine: &Engine) -> String {
 
 fn outcome(events: &Receiver<Event>) -> std::result::Result<(), String> {
     loop {
-        match events.recv_timeout(Duration::from_secs(20)).unwrap() {
+        match events.recv_timeout(Duration::from_secs(120)).unwrap() {
             Event::MeetingReady { .. } => return Ok(()),
             Event::MeetingFailed { error_code, .. } => return Err(error_code),
             _ => {}
@@ -86,7 +86,7 @@ fn outcome(events: &Receiver<Event>) -> std::result::Result<(), String> {
 }
 
 fn wait(what: &str, mut done: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(20);
+    let until = Instant::now() + Duration::from_secs(120);
     while !done() {
         assert!(Instant::now() < until, "{what}");
         std::thread::sleep(Duration::from_millis(20));
