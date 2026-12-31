@@ -480,6 +480,71 @@ fn old_trash_and_old_recordings_go_by_themselves() {
     assert!(!folder(&gone) && !folder(&old) && folder(&new) && folder(&trashed));
 }
 
+/// Keeps a meeting's files from being deleted, like another program that has one open.
+#[cfg(windows)]
+fn hold(meeting: &Path) -> impl FnOnce() + use<> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let part = parts(meeting).remove(0);
+    let file = std::fs::read_dir(part).unwrap().next().unwrap().unwrap();
+    let open = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file.path())
+        .unwrap();
+    move || drop(open)
+}
+
+#[cfg(unix)]
+fn hold(meeting: &Path) -> impl FnOnce() + use<> {
+    use std::os::unix::fs::PermissionsExt;
+    let allow = |part: &Path, mode| {
+        std::fs::set_permissions(part, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let part = parts(meeting).remove(0);
+    allow(&part, 0o500);
+    move || allow(&part, 0o700)
+}
+
+fn parts(meeting: &Path) -> Vec<PathBuf> {
+    let inside = std::fs::read_dir(meeting).unwrap();
+    let parts = inside.map(|x| x.unwrap().path()).filter(|x| x.is_dir());
+    parts.collect()
+}
+
+#[test]
+fn a_recording_that_could_not_be_deleted_is_not_forgotten() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = open(dir.path());
+    let (sound, all) = (app.meeting("Sound"), app.meeting("All"));
+    let folder = |id: &str| dir.path().join("meetings").join(id);
+
+    let let_go = hold(&folder(&sound));
+    assert!(app.engine.delete_recording(&sound).is_err());
+    assert!(app.engine.meeting(&sound).unwrap().has_audio);
+    let_go();
+    app.engine.delete_recording(&sound).unwrap();
+    assert!(!app.engine.meeting(&sound).unwrap().has_audio && !folder(&sound).exists());
+
+    // This one is gone at once, and its files at the next clean-up.
+    let let_go = hold(&folder(&all));
+    assert!(app.engine.delete_meeting_now(&all).is_err());
+    assert!(app.engine.meeting(&all).is_err() && folder(&all).exists());
+    let_go();
+    drop(app);
+    let unknown = folder("unknown");
+    std::fs::create_dir(&unknown).unwrap();
+    let _app = open(dir.path());
+    wait("the files to go", || !folder(&all).exists());
+    // Kural never deleted this one, so it isn't Kural's to clean up.
+    assert!(unknown.exists());
+    wait("the note to go", || {
+        std::fs::read_dir(dir.path().join("meetings"))
+            .unwrap()
+            .count()
+            == 1
+    });
+}
+
 #[test]
 fn edits_stay_after_transcribing_again() {
     let dir = tempfile::tempdir().unwrap();

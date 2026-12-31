@@ -605,7 +605,7 @@ pub fn run(inner: &Weak<Inner>, todo: &Receiver<String>, processor: &Mutex<Optio
                 let _ = inner.process(&meeting, &mut processor);
                 // It may have been deleted for good while it was being worked on.
                 if let Ok(false) = lock(&inner.store).exists(&meeting) {
-                    let _ = fs::remove_dir_all(inner.folder(&meeting));
+                    let _ = inner.clear_folder(&meeting);
                 }
                 // After a resume, a voice may have to be made again.
                 inner.save_voices();

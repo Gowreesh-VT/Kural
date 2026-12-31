@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::engine::{Engine, Inner, lock};
 use crate::store::now_ms;
@@ -246,6 +246,9 @@ fn size(path: &Path) -> u64 {
     entries.map(|e| size(&e.path())).sum()
 }
 
+/// Ends the name of the note beside a deleted meeting's files.
+const DELETED: &str = ".deleted";
+
 fn remove_folder(path: &Path) -> Result<()> {
     match fs::remove_dir_all(path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
@@ -265,17 +268,65 @@ impl Inner {
         if !Inner::is_safe_id(meeting) {
             return Err(Error::NoSuchMeeting);
         }
+        // The meeting goes first, so that work going on with it stops. The note is for a crash
+        // before its files are gone too.
+        let _ = fs::write(self.deletion_note(meeting), []);
         lock(&self.store).delete(meeting)?;
         self.forget_backup_sound(meeting);
-        remove_folder(&self.folder(meeting))
+        self.clear_folder(meeting)
+    }
+
+    /// Removes the files of a meeting that was deleted for good. If that fails, a note stays
+    /// beside them for the next clean-up.
+    pub(crate) fn clear_folder(&self, meeting: &str) -> Result<()> {
+        let note = self.deletion_note(meeting);
+        let removed = remove_folder(&self.folder(meeting));
+        let _ = match &removed {
+            Ok(()) => fs::remove_file(note),
+            Err(_) => fs::write(note, []),
+        };
+        removed
+    }
+
+    fn deletion_note(&self, meeting: &str) -> PathBuf {
+        self.folder(&format!("{meeting}{DELETED}"))
+    }
+
+    /// Files that could not be removed when their meeting was deleted. A folder without a note
+    /// is left alone: it can belong to a meeting that an older backup doesn't have.
+    fn clear_leftovers(&self) {
+        for entry in fs::read_dir(self.root.join("meetings"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name();
+            let Some(meeting) = name.to_str().and_then(|n| n.strip_suffix(DELETED)) else {
+                continue;
+            };
+            if !Inner::is_safe_id(meeting) {
+                continue;
+            }
+            match lock(&self.store).exists(meeting) {
+                Ok(false) => {
+                    let _ = self.clear_folder(meeting);
+                }
+                // It was never deleted, or a backup brought it back.
+                Ok(true) => {
+                    let _ = fs::remove_file(entry.path());
+                }
+                Err(_) => {}
+            }
+        }
     }
 
     fn delete_sound(&self, meeting: &str) -> Result<()> {
         if !Inner::is_safe_id(meeting) {
             return Err(Error::NoSuchMeeting);
         }
-        lock(&self.store).forget_audio(meeting)?;
-        remove_folder(&self.folder(meeting))
+        // The files go first. If that fails, Kural still knows about them and can try again.
+        remove_folder(&self.folder(meeting))?;
+        lock(&self.store).forget_audio(meeting)
     }
 
     /// Continues the work on a meeting that came back from Trash.
@@ -286,6 +337,7 @@ impl Inner {
     /// Empties old Trash, deletes recordings the user doesn't want to keep, and makes the daily
     /// backup. Each part is tried even if another fails.
     pub(crate) fn tidy(&self, now: i64) {
+        self.clear_leftovers();
         let trashed = lock(&self.store).trashed_before(now - TRASH_DAYS * DAY_MS);
         for meeting in trashed.unwrap_or_default() {
             let _ = self.delete_for_good(&meeting);
