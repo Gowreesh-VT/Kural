@@ -5,7 +5,7 @@ import { Popover } from "radix-ui";
 import { memo, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api, type Gap, type Letters, type Line, type Meeting, type Speaker } from "../api.ts";
 import { type Player, usePlayer, usePlaying } from "../lib/player.ts";
-import { hardlySpoke, onePerPerson, rows, shares } from "../lib/rows.ts";
+import { hardlySpoke, onePerPerson, othersThan, rows, shares } from "../lib/rows.ts";
 import { clock, day, length, names, position } from "../lib/show.ts";
 import { about, left } from "../lib/speed.ts";
 import { act, attempt, forGood, get, go, recording, set, usualSpeed, useShown } from "../lib/store.ts";
@@ -416,7 +416,7 @@ type TurnProps = {
 const Turn = memo(function Turn({ id, meeting, lines, time, speakers, player, current, target, editing, chosen, asking, find, unclear, press, edit, ask }: TurnProps) {
   const speaker = speakers.find((x) => x.id === lines[0]!.speakerId);
   const name = speaker?.name ?? lines[0]!.speaker;
-  const others = speakers.filter((x) => x.id !== speaker?.id);
+  const others = othersThan(lines[0]!.speakerId, speakers);
   const close = () => ask(null);
   const items: Item[] = speaker
     ? [
@@ -476,7 +476,7 @@ const Turn = memo(function Turn({ id, meeting, lines, time, speakers, player, cu
                     {
                       text: "Someone Else Said This",
                       items: [
-                        ...speakers.filter((x) => x.id !== line.speakerId).map((x) => ({ text: x.name, do: () => void act(`Moved a line to ${x.name}`, () => api.moveLine(line.id, x.id)) })),
+                        ...othersThan(line.speakerId, speakers).map((x) => ({ text: x.name, do: () => void act(`Moved a line to ${x.name}`, () => api.moveLine(line.id, x.id)) })),
                         "line",
                         { text: "Someone New", do: () => void act("Moved a line to someone new", () => api.moveLine(line.id, null)) },
                       ],

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Line, Person, Speaker } from "../src/api.ts";
 import { shortcut } from "../src/lib/keys.ts";
-import { candidates, hardlySpoke, onePerPerson, pieces, rows, shares } from "../src/lib/rows.ts";
+import { candidates, hardlySpoke, onePerPerson, othersThan, pieces, rows, shares } from "../src/lib/rows.ts";
 import { day, keys, length, names, position, size } from "../src/lib/show.ts";
 import { about, add, left, measured, type Track } from "../src/lib/speed.ts";
 
@@ -48,12 +48,26 @@ test("two voices of one person read as one", () => {
   assert.deepEqual(all.map(hardlySpoke), [false, false, true]);
 });
 
+test("menus offer each person once, and not the same person", () => {
+  const all = [
+    speaker("a1", 10, { personId: "a" }), speaker("a2", 50, { personId: "a" }), speaker("b1", 40, { personId: "b" }),
+    speaker("b2", 5, { personId: "b" }), speaker("x", 30), speaker("you", 5, { isYou: true }),
+  ];
+  const ids = (id: string) => othersThan(id, all).map((x) => x.id);
+  assert.deepEqual(ids("x"), ["a2", "b1", "you"]);
+  assert.deepEqual(ids("a1"), ["b1", "x", "you"]);
+  assert.deepEqual(ids("you"), ["a2", "b1", "x"]);
+});
+
 test("offers someone with the same name first, then similar voices", () => {
   const people = [person("you", "Priya", { isYou: true }), person("a", "Priyanka"), person("b", "Priya"), person("c", "Anu")];
-  const typed = candidates(" priya ", people, ["a"]);
+  const typed = candidates(" priya ", people, ["a"], []);
   assert.deepEqual([typed.people.map((x) => x.id), typed.taken], [["b", "a"], true]);
-  const empty = candidates("", people, ["c"]);
-  assert.deepEqual([empty.people.map((x) => x.id), empty.taken], [["c", "a", "b"], false]);
+  const empty = candidates("", people, ["c"], []);
+  assert.deepEqual([empty.people.map((x) => x.id), empty.taken], [["c"], false]);
+  // People from other meetings are offered only when their name is typed.
+  assert.deepEqual(candidates("", people, [], ["Priya"]).people.map((x) => x.id), ["b"]);
+  assert.deepEqual(candidates("an", people, [], []).people.map((x) => x.id), ["a", "c"]);
 });
 
 test("marks found text and doubtful words", () => {

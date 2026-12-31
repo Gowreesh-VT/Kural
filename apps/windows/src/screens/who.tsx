@@ -1,7 +1,6 @@
 "use client";
 
 import { AudioLines, Check, Play, Plus, Square, User } from "lucide-react";
-import { Checkbox } from "radix-ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { api, type Clip, type Meeting, type Speaker, type WhoIs } from "../api.ts";
 import { type Player, usePlaying } from "../lib/player.ts";
@@ -29,7 +28,6 @@ export function Who({ meeting, speaker, voices, player, close }: { meeting: Meet
   const [note, setNote] = useState("");
   const [picked, setPicked] = useState<Picked>(speaker.personId ? { kind: "person", id: speaker.personId } : null);
   const [remember, setRemember] = useState(speaker.remembered);
-  const [agreed, setAgreed] = useState(speaker.remembered);
   usePlaying(player);
 
   useEffect(() => {
@@ -46,24 +44,26 @@ export function Who({ meeting, speaker, voices, player, close }: { meeting: Meet
 
   const pick = (next: Picked) => {
     // What one person agreed to says nothing about another.
-    if (!same(next, picked)) setAgreed(false);
+    if (picked && picked.kind !== "new" && !same(next, picked)) setRemember(false);
     setPicked(next);
   };
-  const offered = candidates(typed, people, speaker.suggestions.map((x) => x.personId));
+  const offered = candidates(typed, people, speaker.suggestions.map((x) => x.personId), meeting.people);
   const type = (text: string) => {
     setTyped(text);
-    const now = candidates(text, people, speaker.suggestions.map((x) => x.personId));
+    const now = candidates(text, people, speaker.suggestions.map((x) => x.personId), meeting.people);
     pick(!text.trim() ? null : now.taken ? { kind: "person", id: now.people[0]!.id } : { kind: "new" });
   };
 
   const inPerson = meeting.mode === "mic_only";
   const person = picked?.kind === "person" ? people.find((x) => x.id === picked.id) : undefined;
   const who: WhoIs | null = !picked ? null : picked.kind === "person" ? { kind: "known", personId: picked.id } : picked.kind === "me" ? { kind: "me" } : { kind: "new", name: typed.trim(), note: note.trim() || null };
-  const ready = who !== null && (!remember || agreed || who.kind === "me");
+  // Turning it on is also how the user confirms that this person agreed (CON-4).
+  const rememberLabel = picked?.kind === "me" ? "Remember this voice" : "They agreed, remember this voice";
+  const ready = who !== null;
   const save = async () => {
     if (!who || !ready) return;
     const name = who.kind === "me" ? "you" : person ? shownName(person) : typed.trim();
-    if (await act(`${speaker.name} is ${name}`, () => api.assignSpeakers(voices, who, remember, agreed))) close();
+    if (await act(`${speaker.name} is ${name}`, () => api.assignSpeakers(voices, who, remember, remember))) close();
   };
 
   const choice = (value: Exclude<Picked, null>, text: string, icon: ReactNode, hint?: string) => {
@@ -147,21 +147,10 @@ export function Who({ meeting, speaker, voices, player, close }: { meeting: Meet
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center" title="Kural keeps a set of numbers on this PC, not the recording">
           <div className="flex-1" aria-hidden>
-            <p>Remember this voice</p>
-            <p className="text-small text-quiet">Names them by itself next time</p>
+            <p>{rememberLabel}</p>
           </div>
-          <Switch label="Remember this voice" on={remember} change={setRemember} />
+          <Switch label={rememberLabel} on={remember} change={setRemember} />
         </div>
-        {remember && picked?.kind !== "me" && (
-          <label className="flex animate-rise items-center gap-2 text-small">
-            <Checkbox.Root checked={agreed} onCheckedChange={(x) => setAgreed(x === true)} className="grid size-4 shrink-0 place-items-center rounded bg-hover shadow-[0_0_0_1px_var(--quiet)] data-[state=checked]:bg-fill data-[state=checked]:shadow-none">
-              <Checkbox.Indicator>
-                <Check size={12} strokeWidth={3} className="text-white" aria-hidden />
-              </Checkbox.Indicator>
-            </Checkbox.Root>
-            I asked them, and they agreed
-          </label>
-        )}
       </div>
 
       <div className="flex justify-end gap-2">

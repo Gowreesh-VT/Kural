@@ -46,14 +46,24 @@ export function onePerPerson(speakers: Speaker[]): Speaker[] {
   return people.sort((a, b) => b.talkedMs - a.talkedMs);
 }
 
+/** Everyone but this speaker, each person once, to choose from in a menu. */
+export function othersThan(id: string, speakers: Speaker[]): Speaker[] {
+  const me = speakers.find((x) => x.id === id);
+  return onePerPerson(speakers).filter((x) => x.id !== id && !(x.isYou && me?.isYou) && (x.personId === null || x.personId !== me?.personId));
+}
+
 export const shownName = (x: Person) => (x.isYou ? "You" : x.note ? `${x.name} (${x.note})` : x.name);
 
 const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 
-/** The people to offer for a typed name. Someone with exactly this name comes first (NAM-11). */
-export function candidates(typed: string, people: Person[], similar: string[]) {
+/**
+ * The people to offer for a typed name. Someone with exactly this name comes first (NAM-11). Before
+ * that, only those already in this meeting, whose names are in `named`, or with a similar voice.
+ */
+export function candidates(typed: string, people: Person[], similar: string[], named: string[]) {
   const name = plain(typed.trim().split(/\s+/).join(" "));
-  const known = people.filter((x) => !x.isYou && plain(x.name).includes(name));
+  const here = (x: Person) => named.includes(shownName(x)) || similar.includes(x.id);
+  const known = people.filter((x) => !x.isYou && (name ? plain(x.name).includes(name) : here(x)));
   const rank = (x: Person) => {
     if (name && plain(x.name) === name) return -1;
     const place = similar.indexOf(x.id);
