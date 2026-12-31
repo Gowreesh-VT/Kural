@@ -1,1 +1,1 @@
-# Kural
+# Kural.
