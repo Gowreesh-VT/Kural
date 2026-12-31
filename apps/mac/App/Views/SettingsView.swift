@@ -80,6 +80,13 @@ private struct GeneralSettings: View {
             }
             Section("Kural") {
                 Toggle("Open at login", isOn: $opensAtLogin).onChange(of: opensAtLogin) { openAtLogin(opensAtLogin) }
+                Toggle(
+                    "Show in the Dock",
+                    isOn: Binding {
+                        !model.hidesFromDock
+                    } set: {
+                        model.hideFromDock(!$0)
+                    })
                 Picker("Appearance", selection: $theme) { ForEach(Theme.allCases, id: \.self) { Text($0.rawValue) } }
                     .onChange(of: theme) { Theme.use() }
             }

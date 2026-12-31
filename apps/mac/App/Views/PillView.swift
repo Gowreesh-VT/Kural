@@ -127,10 +127,7 @@ struct PillView: View {
     let panel: PillPanel
     @State private var over = false
     @State private var inMenu = false
-    /// Something worth reading was just added, so it shows for a while.
-    @State private var telling = false
     @State private var leaving: Task<Void, Never>?
-    @State private var quieting: Task<Void, Never>?
 
     private var open: Bool {
         #if DEBUG
@@ -146,9 +143,7 @@ struct PillView: View {
             if pill != .hidden {
                 VStack(alignment: panel.place.side == .right ? .trailing : .leading, spacing: 0) {
                     content(pill)
-                    if let detail = detail(pill) {
-                        PillDetail(notice: detail).transition(.opacity)
-                    } else if case .card(let card) = pill, open {
+                    if case .card(let card) = pill, open {
                         CardDetail(card: card).transition(.opacity)
                     }
                 }
@@ -174,10 +169,8 @@ struct PillView: View {
         .environment(\.colorScheme, .dark).tint(.kural)
         .animation(Motion.still ? Motion.quick : Motion.pill, value: pill)
         .animation(Motion.still ? Motion.quick : Motion.pill, value: open)
-        .animation(Motion.still ? Motion.quick : Motion.pill, value: telling)
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in inMenu = over }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in inMenu = false }
-        .onChange(of: model.notices) { old, new in if new.contains(where: { !old.contains($0) }) { tell(10) } }
         .onChange(of: pill, initial: true) { _, new in announce(new) }
     }
 
@@ -203,21 +196,6 @@ struct PillView: View {
             try? await Task.sleep(for: .milliseconds(350))
             if !Task.isCancelled { over = false }
         }
-    }
-
-    private func tell(_ seconds: Int) {
-        telling = true
-        quieting?.cancel()
-        quieting = Task {
-            try? await Task.sleep(for: .seconds(seconds))
-            if !Task.isCancelled { telling = false }
-        }
-    }
-
-    /// A line under the pill, only while it is new or the pointer is over it.
-    private func detail(_ pill: Pill) -> Notice? {
-        guard pill == .recording, open || telling else { return nil }
-        return model.notices.last(where: \.serious) ?? model.notices.last
     }
 
     @ViewBuilder private func content(_ pill: Pill) -> some View {
@@ -386,15 +364,10 @@ private struct RecordingPill: View {
         .accessibilityElement(children: .contain).accessibilityLabel("Kural is recording \(live.title)")
     }
 
-    private var serious: Bool { model.notices.contains(where: \.serious) }
-    private var hasExtras: Bool { open || starred || live.paused || serious }
+    private var hasExtras: Bool { open || starred || live.paused }
 
     private var extras: some View {
         HStack(spacing: 4) {
-            if serious {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10)).foregroundStyle(Color.warning)
-                    .frame(width: 20).transition(.opacity).accessibilityLabel("Something needs your attention")
-            }
             if open || live.paused {
                 PillIcon(title: live.paused ? "Resume" : "Pause", image: live.paused ? "play.fill" : "pause.fill") {
                     model.pauseOrResume()
@@ -461,19 +434,6 @@ struct Clock: View {
         TimelineView(.periodic(from: live.since, by: 1)) { now in
             Text(Show.position(live.elapsed(at: now.date))).monospacedDigit()
         }
-    }
-}
-
-private struct PillDetail: View {
-    let notice: Notice
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(notice.text).font(.small).foregroundStyle(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
-                .frame(width: notice.text.count > 34 ? 220 : nil, alignment: .leading)
-            if let fix = notice.fix { PillButton("Fix") { fix.open() } }
-        }
-        .padding(.leading, 13).padding(.trailing, notice.fix == nil ? 14 : 6).padding(.bottom, 9)
     }
 }
 

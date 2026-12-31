@@ -106,13 +106,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the window keeps Kural in the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
 
+    /// Opening Kural while it runs makes macOS put it back in the Dock.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if AppModel.shared.hidesFromDock {
+            AppModel.shared.hideFromDock(true)
+            // Leaving the Dock takes the focus away a moment later. The plain activate() is refused then.
+            Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+        return true
+    }
+
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        guard AppModel.shared.live != nil else { return .terminateNow }
+        guard AppModel.shared.live != nil || AppModel.shared.busy else { return .terminateNow }
+        guard Self.isShuttingDown || AppModel.shared.live == nil || Self.wantsToQuit() else { return .terminateCancel }
         // Saves the end of the recording. It is transcribed the next time Kural opens.
         Task { @MainActor in
-            await AppModel.shared.finish()
+            while AppModel.shared.busy || AppModel.shared.live != nil {
+                if AppModel.shared.live != nil {
+                    _ = await AppModel.shared.finish()
+                } else {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    /// The Mac is shutting down, restarting or logging out, which a question would hold up.
+    private static var isShuttingDown: Bool {
+        let why = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))
+        return why != nil
+    }
+
+    private static func wantsToQuit() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Stop recording and quit?"
+        alert.informativeText = "The recording is saved. It is transcribed the next time Kural opens."
+        alert.addButton(withTitle: "Keep Recording")
+        alert.addButton(withTitle: "Stop and Quit")
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 }

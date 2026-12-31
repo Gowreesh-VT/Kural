@@ -45,7 +45,7 @@ final class AppModel {
 
     private(set) var engine: Engine?
     private(set) var meetings: [Meeting] = []
-    private(set) var live: Live?
+    private(set) var live: Live? { didSet { link?.status = .init(live) } }
     private(set) var levels: [Track: Float] = [:]
     private(set) var notices: [Notice] = []
     /// Share of the sound transcribed, for meetings being processed.
@@ -97,6 +97,7 @@ final class AppModel {
     /// Kural stopped this recording by itself, a moment ago.
     private(set) var stopped: Pill.Stopped?
     @ObservationIgnored private var stoppedFrom: Source?
+    @ObservationIgnored private var finishTask: Task<Bool, Never>?
     /// Kural asks whether to go on offering this app.
     private(set) var tired: CallApp?
     /// The file being brought in.
@@ -134,8 +135,12 @@ final class AppModel {
     @ObservationIgnored private lazy var input: SoundInput = makeInput()
     @ObservationIgnored private let shortcut = Shortcut(1)
     @ObservationIgnored private let starShortcut = Shortcut(2)
+    private(set) var hidesFromDock = UserDefaults.standard.bool(forKey: "hidesFromDock")
     /// Offers go to notifications, which Dynamic Island apps show.
     private(set) var usesIsland = UserDefaults.standard.bool(forKey: "usesIsland")
+    /// The owner's own island app is showing the recording.
+    private(set) var islandIsThere = false
+    @ObservationIgnored private var link: IslandLink?
     /// The offer nobody answered there.
     private var unanswered: String?
     @ObservationIgnored private var told: Island.Alert?
@@ -173,6 +178,12 @@ final class AppModel {
         _ = island
         Theme.use()
         pillPanel = PillPanel(self)
+        link = IslandLink(folder.appending(path: "island.sock")) {
+            AppModel.shared.islandIsThere = $0
+        } heard: {
+            AppModel.shared.obey($0)
+        }
+        hideFromDock(hidesFromDock)
         watchFront()
         Task { await watchCalls() }
         let center = NSWorkspace.shared.notificationCenter
@@ -202,7 +213,7 @@ final class AppModel {
     /// Empty while a notification makes the same offer.
     var pill: Pill {
         if let alert = islandAlert, alert.id != unanswered { return .hidden }
-        return Pill(facts)
+        return Pill.shown(facts, island: islandIsThere)
     }
 
     /// Turns the notifications on, once macOS allows them.
@@ -244,6 +255,24 @@ final class AppModel {
             join(event)
         case .ready, .failed: if meetings.contains(where: { $0.id == about }) { openFollowed(about) }
         }
+    }
+
+    private func obey(_ command: IslandLink.Command) {
+        switch command {
+        case .record: record()
+        case .stop: if live != nil { stop() }
+        case .pause: pauseOrResume()
+        case .star: star()
+        }
+    }
+
+    /// Kural stays in the menu bar.
+    func hideFromDock(_ hide: Bool) {
+        hidesFromDock = hide
+        UserDefaults.standard.set(hide, forKey: "hidesFromDock")
+        guard NSApp.setActivationPolicy(hide ? .accessory : .regular) else { return }
+        // Changing it puts the window behind the others.
+        if inFront { NSApp.activate() }
     }
 
     func showWindow() {
@@ -498,29 +527,40 @@ final class AppModel {
 
     func forgetStopped() { stopped = nil }
 
-    func finish(byItself: Bool = false) async {
-        guard let engine, live != nil, !busy else { return }
-        busy = true
-        defer { busy = false }
-        stoppedFrom = live?.asked
-        let input = input
-        do {
-            let meeting = try await Task.detached {
-                input.stop()
-                return try engine.stopRecording()
-            }.value
-            ended()
-            if let why = Doubt(milliseconds: meeting.durationMs) {
-                doubt(meeting, why)
-            } else {
-                counting = meeting.id
-                present(meeting)
-                if byItself { offerToGoOn(meeting) }
+    @discardableResult
+    func finish(byItself: Bool = false) async -> Bool {
+        if let active = finishTask { return await active.value }
+        guard let engine, live != nil, !busy else { return false }
+        let task = Task<Bool, Never> { @MainActor in
+            busy = true
+            defer {
+                busy = false
+                finishTask = nil
             }
-        } catch {
-            ended()
-            message = describe(error)
+            stoppedFrom = live?.asked
+            let input = input
+            do {
+                let meeting = try await Task.detached {
+                    input.stop()
+                    return try engine.stopRecording()
+                }.value
+                ended()
+                if let why = Doubt(milliseconds: meeting.durationMs) {
+                    doubt(meeting, why)
+                } else {
+                    counting = meeting.id
+                    present(meeting)
+                    if byItself { offerToGoOn(meeting) }
+                }
+                return true
+            } catch {
+                ended()
+                message = describe(error)
+                return false
+            }
         }
+        finishTask = task
+        return await task.value
     }
 
     private func offerToGoOn(_ meeting: Meeting) {
@@ -583,7 +623,7 @@ final class AppModel {
         case .stopping, .quiet: stop()
         case .switching(let app):
             Task {
-                await finish()
+                guard await finish() else { return }
                 record(app: app)
             }
         case nil: break
@@ -739,7 +779,9 @@ final class AppModel {
             levels[level.track] = level.rmsDbfs
             if level.track == .mic {
                 func height(_ track: Track) -> Double { Double(max(0, min(1, ((levels[track] ?? -100) + 55) / 40))) }
-                wave = wave.dropFirst() + [VoiceMap.Share(you: height(.mic), others: height(.system))]
+                let now = VoiceMap.Share(you: height(.mic), others: height(.system))
+                wave = wave.dropFirst() + [now]
+                link?.sound(max(now.you, now.others))
             }
             if level.rmsDbfs > -50 {
                 heardAny = Date()
@@ -747,11 +789,15 @@ final class AppModel {
             }
         case .recordingState(let id, let state, let reason):
             guard let reason, live?.id == id, state != .recording, state != .paused else { return refresh() }
-            // Kural stopped by itself. The sound is already saved.
+            // Kural stopped by itself. Keep busy until input.stop() completes so a new recording cannot race it.
             let input = input
-            Task.detached { input.stop() }
+            busy = true
             ended()
             open = id
+            Task {
+                await Task.detached { input.stop() }.value
+                busy = false
+            }
             message =
                 switch reason {
                 case "time_limit": "Kural stopped recording at your \(settings.maxHours)-hour limit. Everything is saved."

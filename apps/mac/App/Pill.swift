@@ -104,6 +104,12 @@ enum Pill: Equatable {
             self = .hidden
         }
     }
+
+    /// The recording is left to the owner's island app while it shows it.
+    static func shown(_ now: Facts, island: Bool) -> Pill {
+        let pill = Pill(now)
+        return pill == .recording && island ? .hidden : pill
+    }
 }
 
 /// Where the pill sits. Its window is larger and clear, so that the pill can grow without the
