@@ -226,7 +226,11 @@ pub fn transcribe(helper: &mut Helper, chunk: &Chunk, path: &Path) -> (Outcome, 
                 .into_iter()
                 .flatten()
                 .flat_map(|s| s["sure"].as_array().into_iter().flatten())
-                .map(|s| s.as_f64().unwrap_or(1.0) as f32)
+                .map(|s| {
+                    s.as_f64()
+                        .filter(|x| x.is_finite())
+                        .map_or(0.0, |x| (x as f32).clamp(0.0, 1.0))
+                })
                 .collect();
             (Outcome::Text(parts.join(" "), sure), false)
         }

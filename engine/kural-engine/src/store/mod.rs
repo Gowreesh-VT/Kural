@@ -592,8 +592,12 @@ fn migrate(db: &mut Connection, path: Option<&Path>, migrations: &[&str]) -> Res
         && let Some(path) = path
     {
         let temporary = path.with_extension("copying");
-        copy::write(db, &temporary)?;
-        fs::rename(temporary, copy_name(path, done + 1))?;
+        let saved = copy::write(db, &temporary)
+            .and_then(|()| Ok(fs::rename(&temporary, copy_name(path, done + 1))?));
+        if saved.is_err() {
+            copy::forget(&temporary);
+        }
+        saved?;
     }
     for (i, sql) in migrations.iter().enumerate().skip(done) {
         let tx = db.transaction()?;

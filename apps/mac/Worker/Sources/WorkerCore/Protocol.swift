@@ -52,11 +52,16 @@ public func answer(line: Data, transcribe: ([Float]) throws -> (text: String, su
         guard !text.isEmpty else { throw Problem.noSpeech }
         let seconds = Double(samples.count) / Double(sampleRate)
         guard !looksInvented(text, seconds: seconds) else { throw Problem.inventedText }
-        reply = Reply(id: id, ok: true, segments: [Segment(start_ms: 0, end_ms: Int(seconds * 1000), text: text, sure: heard.sure)])
+        let safeSure = heard.sure.map { $0.isFinite ? min(1, max(0, $0)) : 0 }
+        reply = Reply(id: id, ok: true, segments: [Segment(start_ms: 0, end_ms: Int(seconds * 1000), text: text, sure: safeSure)])
     } catch {
         reply = Reply(id: id, ok: false, error: (error as? Problem ?? .modelFailed).rawValue)
     }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .withoutEscapingSlashes
-    return (try! encoder.encode(reply)) + Data([10])
+    if let data = try? encoder.encode(reply) {
+        return data + Data([10])
+    }
+    let fallback = Reply(id: id, ok: false, error: Problem.modelFailed.rawValue)
+    return ((try? encoder.encode(fallback)) ?? Data(#"{"ok":false,"error":"model_failed"}"#.utf8)) + Data([10])
 }

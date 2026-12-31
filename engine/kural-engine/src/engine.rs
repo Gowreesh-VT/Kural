@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -197,14 +197,20 @@ impl Engine {
     }
 
     pub fn pause_recording(&self) -> Result<()> {
-        let mut session = lock(&self.inner.session);
-        let session = session.as_mut().ok_or(Error::NotRecording)?;
-        if session.running.is_none() {
-            return Err(Error::NotNow);
+        let (meeting, segment, thread) = {
+            let mut session = lock(&self.inner.session);
+            let session = session.as_mut().ok_or(Error::NotRecording)?;
+            let Some((segment, thread)) = session.running.take() else {
+                return Err(Error::NotNow);
+            };
+            (session.meeting.clone(), segment, thread)
+        };
+        if let Some(inbox) = lock(&self.inner.inbox).take() {
+            let _ = inbox.send(Message::Stop);
         }
-        self.inner.end_segment(session)?;
-        self.inner
-            .set_state(&session.meeting, MeetingState::Paused, None)
+        let _ = thread.join();
+        self.inner.save_segment(&meeting, &segment)?;
+        self.inner.set_state(&meeting, MeetingState::Paused, None)
     }
 
     /// Continues the paused recording, or adds to a finished meeting.
@@ -354,9 +360,11 @@ impl Inner {
         from_ms: i64,
         length_ms: i64,
     ) -> Result<Sound> {
-        let duration = self.length_now(meeting_id)?;
+        let duration = self.length_now(meeting_id)?.max(0);
         let from = from_ms.clamp(0, duration);
-        let to = (from + length_ms.clamp(0, 30_000)).min(duration);
+        let to = from
+            .saturating_add(length_ms.clamp(0, 30_000))
+            .min(duration);
         let mut sound = Sound {
             mic: vec![0; ((to - from) * SAMPLES_PER_MS) as usize],
             system: vec![0; ((to - from) * SAMPLES_PER_MS) as usize],
@@ -450,56 +458,60 @@ impl Inner {
         source: StartOptions,
         limited: bool,
     ) -> Result<()> {
-        let (segment, max_hours) = {
-            let mut store = lock(&self.store);
-            (store.add_segment(&meeting)?, store.settings()?.max_hours)
-        };
-        let folder = self.segment_folder(&meeting, &segment);
-        fs::create_dir_all(&folder)?;
+        let meeting_id = {
+            let (segment, max_hours) = {
+                let mut store = lock(&self.store);
+                (store.add_segment(&meeting)?, store.settings()?.max_hours)
+            };
+            let folder = self.segment_folder(&meeting, &segment);
+            fs::create_dir_all(&folder)?;
 
-        let tracks: &[Track] = match source.mode {
-            CaptureMode::MicOnly => &[Track::Mic],
-            _ => &Track::ALL,
+            let tracks: &[Track] = match source.mode {
+                CaptureMode::MicOnly => &[Track::Mic],
+                _ => &Track::ALL,
+            };
+            let limit = i64::from(max_hours) * 3_600_000 - segment.offset_ms;
+            // A finished meeting that already used up its time gets the full time again.
+            let limit = if limit > 0 {
+                limit
+            } else {
+                limit + segment.offset_ms
+            };
+            let weak = Arc::downgrade(self);
+            let listener = self.listener.clone();
+            let writer =
+                Writer::new(
+                    folder,
+                    tracks,
+                    limited.then_some(limit),
+                    move |report| match report {
+                        Report::Level(level) => listener.on_event(Event::AudioLevel { level }),
+                        Report::Warning {
+                            track,
+                            warning,
+                            active,
+                        } => listener.on_event(Event::TrackWarning {
+                            track,
+                            warning,
+                            active,
+                        }),
+                        Report::MustStop(reason) => stop_soon(weak.clone(), reason),
+                    },
+                );
+            let (inbox, messages) = channel();
+            let thread = thread::Builder::new()
+                .name("kural-writer".into())
+                .spawn(move || writer.run(messages))?;
+            *lock(&self.inbox) = Some(inbox);
+            *session = Some(Session {
+                meeting: meeting.clone(),
+                source,
+                running: Some((segment, thread)),
+            });
+            meeting
         };
-        let limit = i64::from(max_hours) * 3_600_000 - segment.offset_ms;
-        // A finished meeting that already used up its time gets the full time again.
-        let limit = if limit > 0 {
-            limit
-        } else {
-            limit + segment.offset_ms
-        };
-        let weak = Arc::downgrade(self);
-        let listener = self.listener.clone();
-        let writer =
-            Writer::new(
-                folder,
-                tracks,
-                limited.then_some(limit),
-                move |report| match report {
-                    Report::Level(level) => listener.on_event(Event::AudioLevel { level }),
-                    Report::Warning {
-                        track,
-                        warning,
-                        active,
-                    } => listener.on_event(Event::TrackWarning {
-                        track,
-                        warning,
-                        active,
-                    }),
-                    Report::MustStop(reason) => stop_soon(weak.clone(), reason),
-                },
-            );
-        let (inbox, messages) = channel();
-        let thread = thread::Builder::new()
-            .name("kural-writer".into())
-            .spawn(move || writer.run(messages))?;
-        *lock(&self.inbox) = Some(inbox);
-        *session = Some(Session {
-            meeting: meeting.clone(),
-            source,
-            running: Some((segment, thread)),
-        });
-        self.set_state(&meeting, MeetingState::Recording, None)
+        lock(&self.store).set_state(&meeting_id, MeetingState::Recording, None)?;
+        Ok(())
     }
 
     /// Closes the files, then saves what they hold.
@@ -525,8 +537,7 @@ impl Inner {
     }
 
     fn stop(&self, reason: Option<&str>) -> Result<String> {
-        let mut guard = lock(&self.session);
-        let mut session = guard.take().ok_or(Error::NotRecording)?;
+        let mut session = lock(&self.session).take().ok_or(Error::NotRecording)?;
         self.tell_state(&session.meeting, MeetingState::Stopping, reason);
         let saved = self.end_segment(&mut session);
         let meeting = session.meeting;
@@ -537,15 +548,50 @@ impl Inner {
         saved.map(|()| meeting)
     }
 
+    /// True if `id` is safe to join as a single directory component (no traversal).
+    pub(crate) fn is_safe_id(id: &str) -> bool {
+        let mut parts = Path::new(id).components();
+        matches!(parts.next(), Some(Component::Normal(_)))
+            && parts.next().is_none()
+            && !id.contains('/')
+            && !id.contains('\\')
+    }
+
+    /// Removes stale temporary files left by a prior crash.
+    fn sweep_temp_files(&self) {
+        if let Ok(entries) = fs::read_dir(&self.root) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(text) = name.to_str() else { continue };
+                let stale = text == "voice.wav"
+                    || (text.starts_with("voice-") && text.ends_with(".wav"))
+                    || text.starts_with("checking.db")
+                    || text.starts_with("checking-")
+                    || text.starts_with("restoring.db")
+                    || text.starts_with("kural.copying");
+                if stale {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+
     /// Repairs recordings that a crash cut short, and queues unfinished processing.
     pub(crate) fn recover(&self) -> Result<()> {
+        self.sweep_temp_files();
         let meetings = lock(&self.store).meetings()?;
         for meeting in meetings {
             match meeting.state {
                 MeetingState::Recording | MeetingState::Paused | MeetingState::Stopping => {
                     let segments = lock(&self.store).segments(&meeting.id)?;
                     for part in &segments {
-                        self.save_segment(&meeting.id, part)?;
+                        if !self
+                            .segment_folder(&meeting.id, part)
+                            .join(crate::pipeline::segment::ARCHIVE)
+                            .exists()
+                        {
+                            self.save_segment(&meeting.id, part)?;
+                        }
                     }
                     lock(&self.store).set_state(
                         &meeting.id,
@@ -574,4 +620,21 @@ fn stop_soon(inner: Weak<Inner>, reason: StopReason) {
             }));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_safe_meeting_ids() {
+        assert!(Inner::is_safe_id("abc-123"));
+        assert!(!Inner::is_safe_id(""));
+        assert!(!Inner::is_safe_id(".."));
+        assert!(!Inner::is_safe_id("."));
+        assert!(!Inner::is_safe_id("../escape"));
+        assert!(!Inner::is_safe_id("a/b"));
+        assert!(!Inner::is_safe_id("a\\b"));
+        assert!(!Inner::is_safe_id("/tmp/abs"));
+    }
 }

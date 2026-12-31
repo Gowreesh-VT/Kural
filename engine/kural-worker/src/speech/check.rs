@@ -20,14 +20,15 @@ pub fn looks_invented(text: &str, seconds: f64) -> bool {
     if words.len() as f64 > 8.0 * seconds + 3.0 {
         return true;
     }
-    // The same letter or digit 10 times.
+    // The same letter 10 times, or the same digit 15 times (allows 1000-crore-style numbers).
     let mut run = (None, 0);
     for letter in text.chars() {
         run = (
             Some(letter),
             if run.0 == Some(letter) { run.1 + 1 } else { 1 },
         );
-        if run.1 >= 10 && letter.is_alphanumeric() {
+        let limit = if letter.is_ascii_digit() { 15 } else { 10 };
+        if run.1 >= limit && letter.is_alphanumeric() {
             return true;
         }
     }
@@ -55,6 +56,8 @@ fn has_unexpected_script(text: &str) -> bool {
     for letter in text.chars() {
         match letter as u32 {
             0x0B80..=0x0BFF | 0x41..=0x5A | 0x61..=0x7A | 0xC0..=0x24F => expected += 1,
+            // Danda / double danda punctuation are used with Tamil as well as other Indic scripts.
+            0x0964 | 0x0965 => {}
             // Cyrillic, Hebrew, Arabic, the other Indian scripts, Thai, Japanese, Chinese, Korean
             0x0400..=0x04FF
             | 0x0590..=0x06FF
@@ -94,6 +97,8 @@ mod tests {
             "call 1000000 people",
             "very very good, very very good",
             "சரி okay café 123!",
+            "ஆமா।",
+            "10000000000",
             "நாளைக்கு meeting இருக்கு, please join on time नम",
         ] {
             assert!(!looks_invented(real, 5.0), "{real}");

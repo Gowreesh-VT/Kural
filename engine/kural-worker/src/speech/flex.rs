@@ -167,9 +167,19 @@ fn best(scores: &[f32]) -> Option<(usize, f32)> {
     let (id, &top) = scores
         .iter()
         .enumerate()
+        .filter(|(_, s)| s.is_finite())
         .max_by(|a, b| a.1.total_cmp(b.1))?;
-    let all: f32 = scores.iter().map(|s| (s - top).exp()).sum();
-    Some((id, 1.0 / all))
+    let all: f32 = scores
+        .iter()
+        .filter(|s| s.is_finite())
+        .map(|s| (s - top).exp())
+        .sum();
+    let share = if all.is_finite() && all > 0.0 {
+        (1.0 / all).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    Some((id, share))
 }
 
 /// A word is as sure as its least sure piece. "▁" starts a new word.
@@ -218,5 +228,7 @@ mod tests {
         let (id, share) = best(&[1.0, 3.0, 1.0]).unwrap();
         assert_eq!(id, 1);
         assert!((share - 0.787).abs() < 0.001, "{share}");
+        assert_eq!(best(&[f32::NAN, 2.0, f32::INFINITY]).unwrap().0, 1);
+        assert_eq!(best(&[f32::NAN, f32::INFINITY]), None);
     }
 }

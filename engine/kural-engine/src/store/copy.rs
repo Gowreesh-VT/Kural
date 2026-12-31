@@ -32,14 +32,20 @@ pub fn is_whole(db: &Connection) -> Result<bool> {
 pub fn save(database: &Path, path: &Path) -> Result<()> {
     let from = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let half = path.with_extension("part");
-    write(&from, &half)?;
-    let copy = Connection::open(&half)?;
-    if !is_whole(&copy)? {
-        return Err(Error::BadBackup);
+    let written = (|| -> Result<()> {
+        write(&from, &half)?;
+        let copy = Connection::open(&half)?;
+        if !is_whole(&copy)? {
+            return Err(Error::BadBackup);
+        }
+        drop(copy);
+        fs::rename(&half, path)?;
+        Ok(())
+    })();
+    if written.is_err() {
+        forget(&half);
     }
-    drop(copy);
-    fs::rename(half, path)?;
-    Ok(())
+    written
 }
 
 /// Opens a copy of a backup at `work`, checks all of it and brings it up to date. The backup
@@ -54,6 +60,11 @@ pub fn prepare(backup: &Path, work: &Path) -> Result<(Connection, BackupCheck)> 
         // An empty file is a whole database too.
         db.query_row("SELECT COUNT(*) FROM meetings, settings", [], |_| Ok(()))?;
         migrate(&mut db, None, MIGRATIONS)?;
+        // Reject any backup containing unsafe meeting IDs that could escape the data directory.
+        let ids = super::people::ids(&db, "SELECT id FROM meetings WHERE ?1 = ''", "")?;
+        if ids.iter().any(|id| !crate::engine::Inner::is_safe_id(id)) {
+            return Err(Error::BadBackup);
+        }
         let check = db.query_row(
             "SELECT (SELECT COUNT(*) FROM meetings WHERE deleted_at IS NULL),
                     (SELECT COUNT(*) FROM lines l
@@ -81,10 +92,12 @@ pub fn prepare(backup: &Path, work: &Path) -> Result<(Connection, BackupCheck)> 
     done
 }
 
-/// Deletes a temporary copy.
+/// Deletes a temporary copy and any SQLite sidecar files.
 pub fn forget(work: &Path) {
     let _ = fs::remove_file(work);
     let _ = fs::remove_file(work.with_extension("db-journal"));
+    let _ = fs::remove_file(work.with_extension("db-wal"));
+    let _ = fs::remove_file(work.with_extension("db-shm"));
 }
 
 pub fn check(backup: &Path, work: &Path) -> Result<BackupCheck> {

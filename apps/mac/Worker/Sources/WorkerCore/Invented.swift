@@ -6,13 +6,14 @@ public func looksInvented(_ text: String, seconds: Double) -> Bool {
     let words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
     // Nobody says more than about 6 words a second
     if Double(words.count) > 8 * seconds + 3 { return true }
-    // The same letter or digit 10 times
+    // The same letter 10 times, or the same digit 15 times (allows 1000-crore-style numbers).
     var run = 0
     var last: Character?
     for letter in text {
         run = letter == last ? run + 1 : 1
         last = letter
-        if run >= 10, letter.isLetter || letter.isNumber { return true }
+        let limit = letter.isASCII && letter.isNumber ? 15 : 10
+        if run >= limit, letter.isLetter || letter.isNumber { return true }
     }
     // 1 to 6 words said again and again. "no no no no" is normal speech, so single words need 8.
     for size in 1...6 where words.count >= size * 4 {
@@ -54,7 +55,8 @@ private func isUnexpectedScriptScalar(_ v: UInt32) -> Bool {
          0x0600...0x06FF, // Arabic
          0x0750...0x077F, // Arabic Supplement
          0x08A0...0x08FF, // Arabic Extended-A
-         0x0900...0x097F, // Devanagari
+         0x0900...0x0963, // Devanagari (excluding danda punctuation U+0964..U+0965)
+         0x0966...0x097F, // Devanagari digits & letters
          0x0980...0x09FF, // Bengali
          0x0A00...0x0A7F, // Gurmukhi
          0x0A80...0x0AFF, // Gujarati

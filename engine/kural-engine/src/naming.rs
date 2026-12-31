@@ -143,6 +143,7 @@ impl Engine {
         let inner = &self.inner;
         let clear = audio.len() >= 5 * SAMPLE_RATE as usize && is_clean(&audio, &[], false);
         let found = if clear {
+            let _one = lock(&inner.saving_voices);
             let mut helper = inner.voice_helper().ok_or(Error::VoicesUnavailable)?;
             inner.features(&mut helper, &audio)
         } else {
@@ -232,7 +233,9 @@ impl Inner {
         helper: &mut Helper,
         audio: &[i16],
     ) -> std::result::Result<(Vec<f32>, String), Trouble> {
-        let path = self.root.join("voice.wav");
+        let path = self
+            .root
+            .join(format!("voice-{}.wav", uuid::Uuid::new_v4()));
         let reply = save_work(&path, audio)
             .map_err(|_| Trouble::Broken)
             .and_then(|()| {

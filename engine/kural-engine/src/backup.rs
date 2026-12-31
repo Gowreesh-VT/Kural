@@ -38,7 +38,11 @@ impl Engine {
 
     /// Opens a copy of a backup and checks that all of it can be read. Changes nothing.
     pub fn check_backup(&self, path: &str) -> Result<BackupCheck> {
-        store::check(Path::new(path), &self.inner.root.join("checking.db"))
+        let temp = self
+            .inner
+            .root
+            .join(format!("checking-{}.db", uuid::Uuid::new_v4()));
+        store::check(Path::new(path), &temp)
     }
 
     /// Replaces all meetings, people and terms with those in a backup. This computer's settings
@@ -71,6 +75,9 @@ impl Engine {
         let beside = Path::new(path).parent().map(|p| p.join(RECORDINGS));
         let meetings = lock(&inner.store).all_ids()?;
         for meeting in meetings {
+            if !Inner::is_safe_id(&meeting) {
+                continue;
+            }
             if let Some(beside) = &beside {
                 // Without its recording, a meeting still has its transcript.
                 let _ = copy_sound(&beside.join(&meeting), &inner.folder(&meeting));
@@ -206,7 +213,7 @@ impl Inner {
     /// Removes a deleted meeting's sound from the backup too, if the disk is there.
     pub(crate) fn forget_backup_sound(&self, meeting: &str) {
         if let Ok(folder) = self.backup_folder()
-            && !meeting.is_empty()
+            && Inner::is_safe_id(meeting)
         {
             let _ = fs::remove_dir_all(folder.join(RECORDINGS).join(meeting));
         }

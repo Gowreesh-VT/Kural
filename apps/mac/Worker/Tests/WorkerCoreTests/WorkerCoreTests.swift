@@ -68,6 +68,20 @@ let sound = (0..<32000).map { Int16(3000 * sin(Double($0) / 10)) }
     #expect(looksInvented("Привет мир", seconds: 5))
     #expect(!looksInvented("சரி okay café 123!", seconds: 5))
     #expect(!looksInvented("நாளைக்கு meeting இருக்கு, please join on time नम", seconds: 5))
+    #expect(!looksInvented("ஆமா।", seconds: 2))
+    #expect(!looksInvented("10000000000", seconds: 2))
+}
+
+@Test func nonFiniteConfidenceIsSanitized() {
+    let url = wav(sound)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let line = Data(#"{"id":"c2","op":"transcribe","path":"\#(url.path)","lang":"ta-en"}"#.utf8)
+    let raw = answer(line: line) { _ in ("சரி okay", [.nan, .infinity]) }
+    let reply = try! JSONSerialization.jsonObject(with: raw) as! [String: Any]
+    #expect(reply["ok"] as? Bool == true)
+    let segment = (reply["segments"] as! [[String: Any]])[0]
+    let sure = segment["sure"] as! [Double]
+    #expect(sure == [0.0, 0.0])
 }
 
 @Test func aWordIsAsSureAsItsLeastSurePiece() {

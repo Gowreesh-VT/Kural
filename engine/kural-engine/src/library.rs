@@ -262,12 +262,18 @@ impl Inner {
     }
 
     pub(crate) fn delete_for_good(&self, meeting: &str) -> Result<()> {
+        if !Inner::is_safe_id(meeting) {
+            return Err(Error::NoSuchMeeting);
+        }
         lock(&self.store).delete(meeting)?;
         self.forget_backup_sound(meeting);
         remove_folder(&self.folder(meeting))
     }
 
     fn delete_sound(&self, meeting: &str) -> Result<()> {
+        if !Inner::is_safe_id(meeting) {
+            return Err(Error::NoSuchMeeting);
+        }
         lock(&self.store).forget_audio(meeting)?;
         remove_folder(&self.folder(meeting))
     }
