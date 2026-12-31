@@ -484,14 +484,15 @@ fn old_trash_and_old_recordings_go_by_themselves() {
 #[cfg(windows)]
 fn hold(meeting: &Path) -> impl FnOnce() + use<> {
     use std::os::windows::fs::OpenOptionsExt;
-    let part = parts(meeting).remove(0);
-    let file = std::fs::read_dir(part).unwrap().next().unwrap().unwrap();
-    let open = std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(0)
-        .open(file.path())
-        .unwrap();
-    move || drop(open)
+    let sound = compressed(meeting).join("audio.ogg");
+    let mut held = None;
+    // A virus scanner may be looking at the new file.
+    wait("the sound to be free", || {
+        let mut options = std::fs::OpenOptions::new();
+        held = options.read(true).share_mode(0).open(&sound).ok();
+        held.is_some()
+    });
+    move || drop(held)
 }
 
 #[cfg(unix)]
@@ -500,15 +501,22 @@ fn hold(meeting: &Path) -> impl FnOnce() + use<> {
     let allow = |part: &Path, mode| {
         std::fs::set_permissions(part, std::fs::Permissions::from_mode(mode)).unwrap();
     };
-    let part = parts(meeting).remove(0);
+    let part = compressed(meeting);
     allow(&part, 0o500);
     move || allow(&part, 0o700)
 }
 
-fn parts(meeting: &Path) -> Vec<PathBuf> {
-    let inside = std::fs::read_dir(meeting).unwrap();
-    let parts = inside.map(|x| x.unwrap().path()).filter(|x| x.is_dir());
-    parts.collect()
+/// The first part of a meeting, once its sound is compressed. That goes on for a moment after the
+/// transcript is ready.
+fn compressed(meeting: &Path) -> PathBuf {
+    let part = meeting.join("segment-0");
+    wait("the sound to be compressed", || {
+        let files = std::fs::read_dir(&part).unwrap();
+        let names: Vec<_> = files.map(|x| x.unwrap().file_name()).collect();
+        names.iter().any(|n| n == "audio.ogg")
+            && !names.iter().any(|n| n.to_string_lossy().ends_with(".wav"))
+    });
+    part
 }
 
 #[test]
