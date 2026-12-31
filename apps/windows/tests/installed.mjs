@@ -90,12 +90,13 @@ await shows("The speech model");
 if (download) {
   const began = Date.now();
   await click("Download");
-  await wait(3000);
-  await picture("2-download");
+  // GitHub's internet can finish all of it in a few seconds, so pause as soon as something is there.
+  await until("the download to begin", async () => (await kural("download")).done > 0);
   await click("Pause");
   await shows("Continue Download");
   const kept = (await kural("download")).done;
   assert.ok(kept > 0);
+  await picture("2-download");
   await click("Continue Download");
   await until("the speech model", async () => {
     const now = await kural("download");
