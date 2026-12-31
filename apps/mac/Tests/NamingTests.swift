@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Kural
@@ -23,8 +24,14 @@ private let known = [person("me", "You", you: true), person("1", "Anu"), person(
 
 @Test func withoutANameSimilarVoicesComeFirstAndNobodyIsChosen() {
     let found = Candidates(typed: "", people: known, similar: ["3", "1"])
-    #expect(found.people.map(\.id) == ["3", "1", "2"])
+    #expect(found.people.map(\.id) == ["3", "1"])
     #expect(found.first == nil)
+}
+
+@Test func peopleFromOtherMeetingsAreOfferedOnlyWhenTheirNameIsTyped() {
+    #expect(Candidates(typed: "", people: known, similar: []).people.isEmpty)
+    #expect(Candidates(typed: "", people: known, similar: [], named: ["Anu"]).people.map(\.id) == ["1"])
+    #expect(Candidates(typed: "pri", people: known, similar: [], named: ["Anu"]).people.map(\.id) == ["2", "3"])
 }
 
 @Test func twoVoicesOfOnePersonReadAsOne() {
@@ -81,4 +88,28 @@ private let known = [person("me", "You", you: true), person("1", "Anu"), person(
     let people = all.onePerPerson
     #expect(people.map(\.id) == ["a1", "you", "b", "x", "y"])
     #expect(people.map(\.talkedMs) == [110, 100, 90, 5, 5])
+}
+
+@Test func menusOfferEachPersonOnceAndNotTheSamePerson() {
+    func voice(_ id: String, _ person: String?, _ talked: Int64, you: Bool = false) -> Speaker {
+        Speaker(
+            id: id, name: person ?? id, label: id, personId: person, isYou: you, source: nil, likeness: nil, talkedMs: talked,
+            remembered: false, suggestions: [])
+    }
+    let all = [
+        voice("a1", "anu", 10), voice("a2", "anu", 50), voice("b1", "bala", 40), voice("b2", "bala", 5), voice("x", nil, 30),
+        voice("y", nil, 20), voice("you", nil, 5, you: true),
+    ]
+    #expect(all.others(than: "x").map(\.id) == ["a2", "b1", "y", "you"])
+    #expect(all.others(than: "a1").map(\.id) == ["b1", "x", "y", "you"])
+    #expect(all.others(than: "you").map(\.id) == ["a2", "b1", "x", "y"])
+}
+
+@Test func thePointerIsAlwaysOverOneClip() {
+    #expect(ClipList<EmptyView>.row(at: 0, of: 2) == 0)
+    #expect(ClipList<EmptyView>.row(at: 31.9, of: 2) == 0)
+    #expect(ClipList<EmptyView>.row(at: 32, of: 2) == 1)
+    #expect(ClipList<EmptyView>.row(at: 64, of: 2) == 1)
+    #expect(ClipList<EmptyView>.row(at: -1, of: 2) == 0)
+    #expect(ClipList<EmptyView>.row(at: 5, of: 0) == nil)
 }

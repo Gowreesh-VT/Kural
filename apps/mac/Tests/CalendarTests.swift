@@ -77,7 +77,7 @@ private func guest(_ name: String?, _ mail: String? = nil, you: Bool = false, de
     }
     let people = [person("1", "Anu"), person("2", "Priya"), person("3", "Bala")]
     let found = Candidates(typed: "", people: people, similar: ["2"], invited: ["bala", "Chitra", "Dev"], named: ["Dev"])
-    #expect(found.people.map(\.id) == ["2", "3", "1"])
+    #expect(found.people.map(\.id) == ["2", "3"])
     #expect(found.guests == ["Chitra"])
     #expect(found.first == nil)
     #expect(Candidates(typed: "chi", people: people, similar: [], invited: ["Chitra"], named: []).guests == ["Chitra"])

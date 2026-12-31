@@ -30,7 +30,8 @@ struct Candidates: Equatable {
     var taken: Bool
     var first: Choice?
 
-    /// `named` has the people who were already found in this meeting.
+    /// `named` has the people who were already found in this meeting. Someone known only from other
+    /// meetings is offered once their name is typed.
     init(typed: String, people: [Person], similar: [String], invited: [String] = [], named: [String] = []) {
         let name = typed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         func alike(_ a: String, _ b: String) -> Bool { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
@@ -44,7 +45,10 @@ struct Candidates: Equatable {
             !people.contains { alike($0.name, guest) } && !named.contains { alike($0, guest) }
                 && (name.isEmpty || guest.localizedStandardContains(name))
         }
-        let known = people.filter { !$0.isYou && (name.isEmpty || $0.name.localizedStandardContains(name)) }
+        func here(_ person: Person) -> Bool {
+            named.contains { alike($0, person.shown) } || similar.contains(person.id) || invited.contains { alike($0, person.name) }
+        }
+        let known = people.filter { !$0.isYou && (name.isEmpty ? here($0) : $0.name.localizedStandardContains(name)) }
         self.people = known.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
         taken = !name.isEmpty && known.contains(where: same)
         // Without a name typed, nothing is chosen: a similar voice is only a hint.
@@ -57,6 +61,31 @@ extension Clip {
     func words(of speaker: String, in lines: [Line]) -> String {
         lines.filter { $0.speakerId == speaker && $0.startMs < endMs && $0.endMs > startMs }
             .map(\.text).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// Rows that touch. The list knows where the pointer is, not each row, so between two rows exactly
+/// one is lit.
+struct ClipList<Row: View>: View {
+    let count: Int
+    @ViewBuilder let row: (Int, Bool) -> Row
+    @State private var over: Int?
+
+    var body: some View {
+        VStack(spacing: 0) { ForEach(0..<count, id: \.self) { row($0, over == $0) } }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                let new: Int? = if case .active(let point) = phase { ClipList<EmptyView>.row(at: point.y, of: count) } else { nil }
+                if new != over { over = new }
+            }
+    }
+}
+
+extension ClipList where Row == EmptyView {
+    static var height: CGFloat { 32 }
+
+    static func row(at y: CGFloat, of count: Int) -> Int? {
+        count > 0 ? min(count - 1, max(0, Int(y / height))) : nil
     }
 }
 
@@ -76,7 +105,6 @@ struct WhoView: View {
     @State private var note = ""
     @State private var chosen: Candidates.Choice?
     @State private var remember = false
-    @State private var agreed = false
 
     private var candidates: Candidates {
         Candidates(
@@ -93,6 +121,9 @@ struct WhoView: View {
         case nil: nil
         }
     }
+
+    /// Turning it on is also how the user confirms that this person agreed (CON-4).
+    private var rememberLabel: String { chosen == .me ? "Remember this voice" : "They agreed, remember this voice" }
 
     private var name: String {
         switch chosen {
@@ -117,30 +148,23 @@ struct WhoView: View {
             listen
             VStack(alignment: .leading, spacing: 4) {
                 field("Type a name", $typed).focused($typing)
-                    .onChange(of: typed) { (chosen, agreed) = (self.candidates.first, false) }
+                    .onChange(of: typed) { chosen = self.candidates.first }
                 choices(candidates)
                 if chosen == .new, candidates.taken { field("Note to tell them apart, such as “college”", $note) }
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Remember this voice")
-                        Text("Names them by itself next time").font(.small).foregroundStyle(.secondary)
-                    }
-                    .accessibilityHidden(true)
+                    Text(rememberLabel).accessibilityHidden(true)
                     Spacer()
-                    Toggle("Remember this voice", isOn: $remember).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    Toggle(rememberLabel, isOn: $remember).labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
                 .help("Kural keeps a set of numbers on this Mac, not the recording")
-                if remember, chosen != .me {
-                    Toggle("I asked them, and they agreed", isOn: $agreed).font(.small).transition(Motion.enter(y: -4))
-                }
             }
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(CapsuleButton()).keyboardShortcut(.cancelAction)
                 Button("Save", action: save).buttonStyle(CapsuleButton(main: true)).keyboardShortcut(.defaultAction)
-                    .disabled(who == nil || remember && !agreed && chosen != .me)
+                    .disabled(who == nil)
             }
         }
         .font(.plain).tint(.kural).padding(16).frame(width: 320)
@@ -148,7 +172,7 @@ struct WhoView: View {
         .background { Color.raised.padding(-40) }
         .animation(Motion.smooth, value: remember).animation(Motion.quick, value: chosen)
         .onAppear {
-            (remember, agreed) = (speaker.remembered, speaker.remembered)
+            remember = speaker.remembered
             chosen = speaker.personId.map { .person($0) }
             typing = true
             #if DEBUG
@@ -164,7 +188,7 @@ struct WhoView: View {
         }
         .onChange(of: chosen) { old, _ in
             // What one person agreed to says nothing about another.
-            if old != nil { agreed = false }
+            if old != nil, old != .new { remember = false }
         }
         .task {
             guard let engine = model.engine else { return }
@@ -192,7 +216,7 @@ struct WhoView: View {
     private var listen: some View {
         VStack(spacing: 0) {
             if let clips {
-                ForEach(clips.indices, id: \.self) { i in clip(i, clips[i]) }
+                ClipList(count: clips.count) { i, over in clip(i, clips[i], over) }
             } else {
                 // As tall as three clips, so the popover needn't grow.
                 Text("Finding clips").font(.small).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 96)
@@ -204,7 +228,7 @@ struct WhoView: View {
         .help(model.live == nil ? "" : "You can listen after this recording")
     }
 
-    private func clip(_ i: Int, _ clip: Clip) -> some View {
+    private func clip(_ i: Int, _ clip: Clip, _ over: Bool) -> some View {
         let on = playing == i && player.playing
         let text = words.indices.contains(i) && !words[i].isEmpty ? words[i] : "Clip \(i + 1)"
         return Button {
@@ -217,7 +241,9 @@ struct WhoView: View {
                 Text(text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Text(Show.position(Double(clip.startMs) / 1000)).font(.small).monospacedDigit().foregroundStyle(.secondary)
             }
-            .padding(.leading, 5).padding(.trailing, 8).frame(height: 32).modifier(RowBack(chosen: on))
+            .padding(.leading, 5).padding(.trailing, 8).frame(height: ClipList<EmptyView>.height)
+            .background(on ? Color.kural.opacity(0.14) : over ? .hover : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain).animation(Motion.quick, value: on)
         .accessibilityLabel(on ? "Stop clip \(i + 1)" : "Play clip \(i + 1): \(text)")
@@ -285,7 +311,7 @@ struct WhoView: View {
         guard let who else { return }
         let done = model.act("\(speaker.name) is \(name)") {
             try $0.assignSpeakers(
-                speakerIds: [speaker.id] + voices.filter { $0 != speaker.id }, who: who, remember: remember, agreed: agreed)
+                speakerIds: [speaker.id] + voices.filter { $0 != speaker.id }, who: who, remember: remember, agreed: remember)
         }
         if done { dismiss() }
     }

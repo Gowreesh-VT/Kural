@@ -53,7 +53,7 @@ struct TranscriptView: View {
     @State private var map: [VoiceMap.Talk] = []
     /// The line the arrow keys are at.
     @State private var cursor: String?
-    @State private var current: String?
+    @State private var played = Played()
     @State private var wide = true
     @FocusState private var reading: Bool
     @AppStorage(TextSize.key) private var textSize = TextSize.usual
@@ -87,17 +87,6 @@ struct TranscriptView: View {
         }
     }
 
-    /// The line being played, or the last one before a pause.
-    private var playedLine: String? {
-        guard player.playing || player.positionMs > 0 else { return nil }
-        var (low, high) = (0, lines.count)
-        while low < high {
-            let middle = (low + high) / 2
-            if lines[middle].startMs <= player.positionMs { low = middle + 1 } else { high = middle }
-        }
-        return low > 0 ? lines[low - 1].id : nil
-    }
-
     var body: some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -120,7 +109,7 @@ struct TranscriptView: View {
             .onGeometryChange(for: Bool.self, of: { $0.size.width > 620 }) { wide = $0 }
             .animation(Motion.smooth, value: finding).animation(Motion.smooth, value: model.live == nil)
             .animation(Motion.smooth, value: meeting.lostEdits)
-            .background { Color.clear.onChange(of: player.positionMs) { if current != playedLine { current = playedLine } } }
+            .background { Follow(player: player, lines: lines, played: played) }
             .task(id: "\(model.changes) \(model.settings.letters)") { await load() }
             .task(id: "\(finding) \(find)\n\(model.changes) \(model.settings.letters)") { await look() }
             .confirmationDialog("Delete this recording?", isPresented: $losingSound) {
@@ -275,7 +264,7 @@ struct TranscriptView: View {
                         TurnView(
                             id: id, speaker: speakers.first { $0.id == lines[0].speakerId }, others: speakers,
                             time: Show.clock(meeting.startedAt + start), lines: lines,
-                            current: current.flatMap { id in lines.contains { $0.id == id } ? id : nil }, chosen: chosen,
+                            played: played, chosen: chosen,
                             cursor: cursor, stars: stars, wide: wide, size: textSize, press: press,
                             mark: { marked($0) }, isFound: target, meeting: meeting, player: player,
                             asking: $asking, editing: $editing)
@@ -311,7 +300,7 @@ struct TranscriptView: View {
 
     /// Moves to the next or the last line. Space then plays from there, and Return edits it.
     private func step(_ by: Int) {
-        let from = (cursor ?? current).flatMap { id in lines.firstIndex { $0.id == id } }
+        let from = (cursor ?? played.line).flatMap { id in lines.firstIndex { $0.id == id } }
         let to = from.map { min(lines.count - 1, max(0, $0 + by)) } ?? 0
         cursor = lines[to].id
         if player.playing { play(from: lines[to].startMs) } else { player.move(to: lines[to].startMs) }
@@ -423,6 +412,34 @@ struct TranscriptView: View {
     }
 }
 
+/// The line being played. Only that line may read it: if the page did, it would be drawn again while the
+/// user is in a menu, which closes the menu.
+@MainActor @Observable private final class Played {
+    var line: String?
+}
+
+/// Keeps up with the player, whose position changes ten times a second.
+private struct Follow: View {
+    let player: Player
+    let lines: [Line]
+    let played: Played
+
+    var body: some View {
+        Color.clear.onChange(of: player.positionMs) { if played.line != now { played.line = now } }
+    }
+
+    /// The line being played, or the last one before a pause.
+    private var now: String? {
+        guard player.playing || player.positionMs > 0 else { return nil }
+        var (low, high) = (0, lines.count)
+        while low < high {
+            let middle = (low + high) / 2
+            if lines[middle].startMs <= player.positionMs { low = middle + 1 } else { high = middle }
+        }
+        return low > 0 ? lines[low - 1].id : nil
+    }
+}
+
 /// Which speaker "Who is this?" is open for, and beside which turn.
 struct Asked: Equatable {
     /// The row of voices at the top, not a turn.
@@ -449,6 +466,14 @@ extension [Speaker] {
             }
         }
         return people.sorted { $0.talkedMs > $1.talkedMs }
+    }
+
+    /// Everyone but this speaker, each person once, to choose from in a menu.
+    func others(than id: String) -> [Speaker] {
+        guard let me = first(where: { $0.id == id }) else { return onePerPerson }
+        return onePerPerson.filter { one in
+            one.id != id && !(one.isYou && me.isYou) && (one.personId == nil || one.personId != me.personId)
+        }
     }
 }
 
@@ -662,7 +687,7 @@ private struct TurnView: View {
     let others: [Speaker]
     let time: String
     let lines: [Line]
-    let current: String?
+    let played: Played
     let chosen: Set<String>
     let cursor: String?
     let stars: Set<String>
@@ -770,14 +795,17 @@ private struct TurnView: View {
             }
         }
         .font(.reading(size)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(LineBack(back: back, ring: ring))
+        .modifier(LineBack(line: line.id, played: played, colour: back, ring: ring))
     }
 
     private struct LineBack: ViewModifier {
-        let back: Color
+        let line: String
+        let played: Played
+        let colour: Color?
         let ring: Color
 
         func body(content: Content) -> some View {
+            let back = colour ?? (played.line == line ? .kural.opacity(0.1) : .clear)
             content.padding(.horizontal, 10).padding(.vertical, 4)
                 .background(back, in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(ring, lineWidth: 1.5))
@@ -805,9 +833,10 @@ private struct TurnView: View {
                         }
                     }
                 }
-                if others.count > 1 {
+                let rest = others.others(than: speaker.id)
+                if !rest.isEmpty {
                     Menu("Same Person As") {
-                        ForEach(others.filter { $0.id != speaker.id }) { other in
+                        ForEach(rest) { other in
                             Button(other.name) {
                                 model.act("Joined \(speaker.name) and \(other.name)") {
                                     try $0.mergeSpeakers(from: speaker.id, into: other.id)
@@ -826,7 +855,7 @@ private struct TurnView: View {
 
     @ViewBuilder private func moves(_ line: Line) -> some View {
         Menu("Someone Else Said This") {
-            ForEach(others.filter { $0.id != line.speakerId }) { other in
+            ForEach(others.others(than: line.speakerId)) { other in
                 Button(other.name) {
                     model.act("Moved a line to \(other.name)") { try $0.moveLine(lineId: line.id, speakerId: other.id) }
                 }
@@ -838,10 +867,11 @@ private struct TurnView: View {
         }
     }
 
-    private func background(_ line: Line) -> Color {
+    /// For a line that is chosen or found.
+    private func background(_ line: Line) -> Color? {
         if chosen.contains(line.id) { return .kural.opacity(0.2) }
         if line.id == isFound { return .found.opacity(0.35) }
-        return line.id == current ? .kural.opacity(0.1) : .clear
+        return nil
     }
 }
 
