@@ -34,7 +34,8 @@ const problems = [];
 async function connect(ends) {
   const page = await until(`the page ${ends ?? "of the main window"}`, async () => {
     const pages = await (await fetch("http://127.0.0.1:9333/json")).json();
-    return pages.find((x) => x.type === "page" && (ends ? x.url.includes(ends) : !x.url.includes("pill")));
+    // A window that is still opening has no address yet, so it could be the pill.
+    return pages.find((x) => x.type === "page" && x.url.startsWith("http") && (ends ? x.url.includes(ends) : !x.url.includes("pill")));
   }, 60);
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((done, fail) => ((socket.onopen = done), (socket.onerror = fail)));
