@@ -44,6 +44,7 @@ final class AppModel {
     static let shared = AppModel()
 
     private(set) var engine: Engine?
+    @ObservationIgnored private(set) lazy var dictation = Dictation(self)
     private(set) var meetings: [Meeting] = []
     private(set) var live: Live? { didSet { link?.status = .init(live) } }
     private(set) var levels: [Track: Float] = [:]
@@ -174,6 +175,7 @@ final class AppModel {
             message = describe(error)
         }
         useShortcut()
+        dictation.useKeys()
         // Early, so that a click that opened Kural arrives.
         _ = island
         Theme.use()
@@ -204,7 +206,8 @@ final class AppModel {
         let meeting = followed.flatMap { id in meetings.first { $0.id == id } }
         return Pill.Facts(
             card: card, recording: live != nil, message: inFront ? nil : message, doubt: doubtful?.why,
-            followed: meeting.map { .init(id: $0.id, state: $0.state) }, soon: soon, stopped: stopped, tired: tired)
+            followed: meeting.map { .init(id: $0.id, state: $0.state) }, soon: soon, stopped: stopped, tired: tired,
+            dictating: dictation.state != .off)
     }
 
     /// What the Dynamic Island should show now.
@@ -212,6 +215,7 @@ final class AppModel {
 
     /// Empty while a notification makes the same offer.
     var pill: Pill {
+        if dictation.state != .off { return .dictating }
         if let alert = islandAlert, alert.id != unanswered { return .hidden }
         return Pill.shown(facts, island: islandIsThere)
     }
@@ -327,7 +331,9 @@ final class AppModel {
     }
 
     func save(_ new: KuralEngine.Settings) {
-        guard new.shortcut != new.starShortcut || new.shortcut.isEmpty else { return message = "Both shortcuts can't use the same keys." }
+        guard new.shortcut != new.starShortcut || new.shortcut.isEmpty, ![new.shortcut, new.starShortcut].contains(dictation.keys) else {
+            return message = "Two shortcuts can't use the same keys."
+        }
         do {
             try engine?.saveSettings(settings: new)
             settings = new
@@ -763,7 +769,7 @@ final class AppModel {
         for track in [Track.mic, .system] { input.restart(track, reason: "sleep") }
     }
 
-    private func allowedMicrophone() async -> Bool {
+    func allowedMicrophone() async -> Bool {
         #if DEBUG
             if ProcessInfo.processInfo.environment["KURAL_DEMO_SOUND"] != nil { return true }
         #endif
@@ -899,7 +905,7 @@ final class AppModel {
         return makeInput(outlet)
     }
 
-    private func makeInput(_ outlet: Outlet) -> SoundInput {
+    func makeInput(_ outlet: Outlet) -> SoundInput {
         #if DEBUG
             if let sound = ProcessInfo.processInfo.environment["KURAL_DEMO_SOUND"] {
                 return FileInput(URL(filePath: sound), outlet)
@@ -961,6 +967,7 @@ enum SettingsPage: String {
     case microphone = "Privacy_Microphone"
     case systemSound = "Privacy_AudioCapture"
     case calendars = "Privacy_Calendars"
+    case accessibility = "Privacy_Accessibility"
 
     static func openAccounts() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") {

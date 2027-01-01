@@ -327,6 +327,7 @@ extension AppModel {
             step(apps)
             await lookForApps()
             await nameCall()
+            dictation.lookAgain()
             await lookAhead()
             tellIsland()
             engine?.goEasy(

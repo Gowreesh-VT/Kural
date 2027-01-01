@@ -66,6 +66,20 @@ final class Shortcut {
         return (held + [letter]).joined(separator: "+")
     }
 
+    nonisolated static let allModifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+
+    /// Two or more modifier keys without a letter, for dictation.
+    static func modifiers(_ text: String) -> NSEvent.ModifierFlags? {
+        let parts = text.split(separator: "+").map(String.init)
+        let found = parts.compactMap { part in names.first { $0.0 == part }?.1 }
+        return parts.count > 1 && found.count == parts.count ? NSEvent.ModifierFlags(found) : nil
+    }
+
+    static func text(_ held: NSEvent.ModifierFlags) -> String? {
+        let parts = names.filter { held.contains($0.1) }.map(\.0)
+        return parts.count > 1 ? parts.joined(separator: "+") : nil
+    }
+
     static func show(_ text: String) -> String {
         text.split(separator: "+").map { part in names.first { $0.0 == part }?.3 ?? String(part) }.joined()
     }

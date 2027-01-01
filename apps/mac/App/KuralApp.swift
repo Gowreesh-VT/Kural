@@ -82,6 +82,11 @@ private struct MenuBarItems: View {
             Button("Record in Person") { model.record(inPerson: true) }
         }
         Divider()
+        if model.dictation.on {
+            Button(model.dictation.state == .listening ? "Finish Dictation" : "Start Dictation") { model.dictation.toggle() }
+        }
+        if let last = model.dictation.last { Button("Copy Last Dictation") { Paste.copy(last) } }
+        if let spoken = model.dictation.spoken { Button("Copy Last Dictation as Spoken") { Paste.copy(spoken) } }
         OpenKural()
         SettingsLink { Text("Settings…") }
         Divider()

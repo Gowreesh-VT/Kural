@@ -20,7 +20,6 @@ rm -r Generated/new
 [ "${2:-}" = engine-only ] && exit
 
 (cd "$root/engine" && cargo build --release -p kural-worker)
-swift build -c release --package-path Worker
 swift build -c "$kind"
 
 app="$PWD/.build/Kural.app"
@@ -32,15 +31,13 @@ cp -R Fonts "$app/Contents/Resources/Fonts"
 xcrun actool Assets.xcassets --compile "$app/Contents/Resources" --platform macosx --minimum-deployment-target 15.0 \
   --app-icon AppIcon --accent-color AccentColor --output-partial-info-plist "$PWD/.build/assets.plist" > /dev/null
 helpers="$app/Contents/Resources/helpers"
-worker=$(swift build -c release --package-path Worker --show-bin-path)
-cp "$worker/kural-worker" "$helpers/kural-speech"
-cp -R "$worker"/Worker_BodhanMetal.bundle "$helpers/"
-cp "$root/engine/target/release/kural-worker" "$helpers/kural-voices"
+cp "$root/engine/target/release/kural-worker" "$helpers/"
+cp "$(swift build -c "$kind" --show-bin-path)/kural-tidy" "$helpers/"
+mkdir -p "$app/Contents/Resources/Licenses"
+cp "$root/engine/vendor/tinyasr/LICENSE" "$app/Contents/Resources/Licenses/TinyASR.txt"
 
 identity=${KURAL_IDENTITY:--}
-for file in "$helpers/kural-speech" "$helpers/kural-voices"; do
-  codesign --force --options runtime --sign "$identity" "$file"
-done
+codesign --force --options runtime --sign "$identity" "$helpers/kural-worker" "$helpers/kural-tidy"
 codesign --force --options runtime --entitlements App/Kural.entitlements --sign "$identity" "$app"
 codesign --verify --strict "$app"
 echo "$app"

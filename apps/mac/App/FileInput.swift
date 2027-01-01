@@ -91,6 +91,21 @@
                             try? image.representation(using: .png, properties: [:])?
                                 .write(to: model.folder.appending(path: "\(parts[1])-\(i).png"))
                         }
+                    case "dictate":
+                        Paste.board = .withUniqueName()
+                        model.dictation.start()
+                        for _ in 0..<number {
+                            try? await Task.sleep(for: .seconds(1))
+                            print("live:", model.dictation.done, "|", model.dictation.open, model.pill == .dictating)
+                        }
+                    case "dictated":
+                        model.dictation.stop()
+                        let from = Date()
+                        while [.ending, .tidying].contains(model.dictation.state) { try? await Task.sleep(for: .milliseconds(10)) }
+                        print(
+                            "ended in", Date().timeIntervalSince(from), model.dictation.state, model.dictation.last ?? "nothing",
+                            "| spoken:", model.dictation.spoken ?? "same")
+                        fflush(stdout)
                     case "sample": model.message = await model.sampleVoice()
                     case "page": model.go(Page.allCases.first { $0.rawValue.lowercased() == parts[1] } ?? .meetings)
                     case "calendar":

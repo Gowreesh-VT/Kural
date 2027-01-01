@@ -43,6 +43,8 @@ enum Bars {
 /// What the small pill on top of other windows shows. Only one thing at a time.
 enum Pill: Equatable {
     case hidden
+    /// The user's words are typed into another app.
+    case dictating
     case card(CallWatch.Card)
     case recording
     case discard(Doubt)
@@ -77,10 +79,13 @@ enum Pill: Equatable {
         var soon: Upcoming?
         var stopped: Stopped?
         var tired: CallApp?
+        var dictating = false
     }
 
     init(_ now: Facts) {
-        if let card = now.card {
+        if now.dictating {
+            self = .dictating
+        } else if let card = now.card {
             self = .card(card)
         } else if now.recording {
             self = .recording

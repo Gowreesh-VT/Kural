@@ -14,7 +14,7 @@
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Kural shows your next meetings and names recordings after them. It never changes your calendar, and nothing leaves this Mac.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Kural records your side of the meeting. It stays on this Mac.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Kural records your side of the meeting, and writes what you dictate. It stays on this Mac.</string>
   <key>NSAudioCaptureUsageDescription</key><string>Kural records the other people in the meeting. It stays on this Mac.</string>
 </dict>
 </plist>

@@ -5,11 +5,13 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(AppModel.self) private var model
     @State var tab = "general"
 
     var body: some View {
         TabView(selection: $tab) {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            DictationSettings(dictation: model.dictation).tabItem { Label("Dictation", systemImage: "keyboard") }.tag("dictation")
             CallSettings().tabItem { Label("Calls", systemImage: "phone") }.tag("calls")
             StorageSettings().tabItem { Label("Storage", systemImage: "internaldrive") }.tag("storage")
         }
@@ -114,6 +116,70 @@ private struct GeneralSettings: View {
     }
 }
 
+private struct DictationSettings: View {
+    @Environment(AppModel.self) private var model
+    @Bindable var dictation: Dictation
+    @State private var allowed = CallTitle.allowed
+    @State private var canTidy = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Dictate into any app", isOn: $dictation.on)
+                LabeledContent("Keys") { ShortcutField(text: keys, alone: true) }.disabled(!dictation.on)
+                Picker("Start", selection: $dictation.twice) {
+                    Text("Press twice").tag(true)
+                    Text("Press once").tag(false)
+                }
+                .disabled(!dictation.on)
+            } footer: {
+                note(
+                    "\(dictation.twice ? "Press the keys twice" : "Press the keys"), speak, then press them once. The words appear in the text field you are in. Without one, they are copied. It stops by itself after a minute without words."
+                )
+            }
+            Section {
+                Toggle("Tidy up text", isOn: canTidy ? $dictation.tidies : .constant(false)).disabled(!dictation.on || !canTidy)
+            } footer: {
+                note(
+                    canTidy
+                        ? "When you stop, Kural makes lists, numbers and paragraphs, and leaves out \"um\". It uses the language model in macOS, on this Mac, which takes about 2 GB of memory for a few seconds."
+                        : "This needs Apple Intelligence. Turn it on in System Settings."
+                )
+            }
+            Section {
+                LabeledContent("Accessibility") {
+                    HStack {
+                        PermissionState(allowed: allowed)
+                        if !allowed { Button("Allow…") { CallTitle.ask() } }
+                        Button("Open System Settings") { SettingsPage.accessibility.open() }
+                    }
+                }
+            } footer: {
+                note(
+                    "Kural needs it to notice the keys and to write in other apps. It can tell that other keys were pressed, but not which ones."
+                )
+            }
+        }
+        .formStyle(.grouped).fixedSize(horizontal: false, vertical: true)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            allowed = CallTitle.allowed
+            dictation.lookAgain()
+        }
+        .task { canTidy = await Tidier.works() }
+    }
+
+    private var keys: Binding<String> {
+        Binding {
+            dictation.keys
+        } set: { new in
+            guard ![model.settings.shortcut, model.settings.starShortcut].contains(new) else {
+                return model.message = "Two shortcuts can't use the same keys."
+            }
+            dictation.keys = new
+        }
+    }
+}
+
 private struct CallSettings: View {
     @Environment(AppModel.self) private var model
     @State private var canRead = CallTitle.allowed
@@ -177,7 +243,7 @@ private struct CallSettings: View {
                     }
                 }
             } footer: {
-                note("macOS asks for Accessibility access. Kural uses it only to read the title of the call's window.")
+                note("macOS asks for Accessibility access. Kural uses it to read the title of the call's window, and for dictation.")
             }
         }
         .formStyle(.grouped).fixedSize(horizontal: false, vertical: true)
@@ -209,7 +275,7 @@ private struct StorageSettings: View {
                 }
                 LabeledContent("Transcripts", value: size(used?.database))
                 LabeledContent(
-                    "Speech model", value: model.canTranscribe ? "Indic Transcribe Flex, \(size(used?.models))" : "Not installed")
+                    "Speech model", value: model.canTranscribe ? "TinyASR, \(size(used?.models))" : "Not installed")
                 Picker("Keep recordings", selection: keep) {
                     Text("Forever").tag(UInt32(0))
                     Text("For 30 days").tag(UInt32(30))
@@ -377,7 +443,10 @@ private struct SystemSoundTest: View {
 /// Click, then press the new keys.
 private struct ShortcutField: View {
     @Binding var text: String
+    /// Modifier keys alone are enough, such as Control and Option.
+    var alone = false
     @State private var monitor: Any?
+    @State private var held: NSEvent.ModifierFlags = []
 
     var body: some View {
         Button(monitor == nil ? Shortcut.show(text) : "Press keys…") { monitor == nil ? listen() : stop() }
@@ -386,7 +455,18 @@ private struct ShortcutField: View {
     }
 
     private func listen() {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        held = []
+        monitor = NSEvent.addLocalMonitorForEvents(matching: alone ? [.keyDown, .flagsChanged] : .keyDown) { event in
+            if event.type == .flagsChanged {
+                let now = event.modifierFlags.intersection(Shortcut.allModifiers)
+                // Taken once they are let go, as a letter may still follow.
+                if now.isSubset(of: held), now != held, let new = Shortcut.text(held) {
+                    text = new
+                    stop()
+                }
+                held = now
+                return event
+            }
             if let new = Shortcut.read(event) { text = new }
             if Shortcut.read(event) != nil || event.keyCode == 53 { stop() }  // Escape
             return nil

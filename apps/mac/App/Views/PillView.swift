@@ -202,6 +202,7 @@ struct PillView: View {
         Group {
             switch pill {
             case .hidden: EmptyView()
+            case .dictating: DictationPill(dictation: model.dictation)
             case .card(let card): CardPill(card: card)
             case .recording: if let live = model.live { RecordingPill(live: live, open: open, mirrored: panel.place.side == .right) }
             case .discard(let doubt):
@@ -251,6 +252,7 @@ struct PillView: View {
             switch pill {
             case .card(let card): CardPill.title(card)
             case .recording: "Recording"
+            case .dictating: "Dictation"
             case .discard(let doubt): doubt.question
             case .stopped(let one): Self.title(one)
             case .tired(let app): "Stop offering for \(app.name)?"
@@ -341,7 +343,7 @@ private struct RecordingPill: View {
         HStack(spacing: 0) {
             if mirrored { extras.padding(.leading, hasExtras ? 6 : 0) }
             HStack(spacing: 0) {
-                SoundBars().frame(maxWidth: .infinity)
+                SoundBars(wave: model.wave, paused: model.live?.paused == true).frame(maxWidth: .infinity)
                 Button {
                     model.stop()
                 } label: {
@@ -394,13 +396,48 @@ private struct RecordingPill: View {
     }
 }
 
-/// How loud it is now, whoever talks.
-private struct SoundBars: View {
-    @Environment(AppModel.self) private var model
+/// The words as they are spoken. Newer ones are fainter until they are sure.
+private struct DictationPill: View {
+    let dictation: Dictation
+    private static let letters = 46
 
     var body: some View {
-        let paused = model.live?.paused == true
-        let heights = paused ? Bars.heights([]) : Bars.heights(model.wave)
+        HStack(spacing: 7) {
+            if case .said(let text) = dictation.state {
+                Text(text).padding(.trailing, 7)
+            } else {
+                SoundBars(wave: dictation.wave, paused: dictation.state != .listening)
+                if dictation.state == .tidying {
+                    Text("Tidying").foregroundStyle(.white.opacity(0.6)).padding(.trailing, 7)
+                } else if dictation.inField == false {
+                    words.lineLimit(1).contentTransition(.opacity)
+                }
+                HStack(spacing: 4) {
+                    PillIcon(title: "Throw away", image: "xmark") { dictation.cancel() }
+                    PillIcon(title: "Finish", image: "checkmark") { dictation.stop() }
+                }
+                .disabled(dictation.state != .listening)
+            }
+        }
+        .padding(.leading, 10).padding(.trailing, 4).frame(minHeight: 26)
+    }
+
+    private var words: Text {
+        let open = Dictation.end(of: dictation.open, Self.letters)
+        let done = Dictation.end(of: dictation.done, max(0, Self.letters - open.count))
+        guard !(open + done).isEmpty else { return Text("Listening").foregroundStyle(.white.opacity(0.6)) }
+        let space = open.isEmpty || done.isEmpty ? "" : " "
+        return Text("\(Text(done + space))\(Text(open).foregroundStyle(.white.opacity(0.6)))")
+    }
+}
+
+/// How loud it is now, whoever talks.
+private struct SoundBars: View {
+    let wave: [VoiceMap.Share]
+    let paused: Bool
+
+    var body: some View {
+        let heights = Bars.heights(paused ? [] : wave)
         HStack(spacing: 2.5) {
             ForEach(heights.indices, id: \.self) { i in Capsule().frame(width: 2.5, height: 2.5 + 11 * heights[i]) }
         }
