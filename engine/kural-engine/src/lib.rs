@@ -20,7 +20,7 @@ mod text;
 mod types;
 
 pub use engine::Engine;
-pub use library::changed_words;
+pub use library::{changed_words, in_letters, take_back, tidied};
 use text::dictionary;
 pub use text::tanglish::tanglish;
 pub use types::*;

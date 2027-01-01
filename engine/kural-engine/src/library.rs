@@ -228,6 +228,27 @@ impl Engine {
     }
 }
 
+/// Text that isn't part of a meeting, in the letters the user chose.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn in_letters(text: &str, letters: Letters) -> String {
+    match letters {
+        Letters::Tamil => text.to_owned(),
+        Letters::Tanglish => tanglish(text),
+    }
+}
+
+/// Dictated text without a number or day that was put right at once.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn take_back(said: &str) -> String {
+    crate::text::tidy::take_back(said)
+}
+
+/// Dictated text that a model has tidied, or nothing if what was said is safer.
+#[cfg_attr(feature = "uniffi", uniffi::export)]
+pub fn tidied(said: &str, by_model: &str) -> Option<String> {
+    crate::text::tidy::accept(said, by_model)
+}
+
 /// The words a small correction replaced, to offer them for the dictionary (DIC-5).
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn changed_words(before: &str, after: &str) -> Option<WordChange> {

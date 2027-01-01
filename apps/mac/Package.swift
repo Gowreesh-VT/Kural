@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "Capture", dependencies: ["KuralEngine", "Realtime"], path: "Capture", exclude: ["Realtime"]),
         .executableTarget(name: "Kural", dependencies: ["KuralEngine", "Capture"], path: "App",
             exclude: ["Info.plist", "Kural.entitlements"]),
+        .executableTarget(name: "kural-tidy", path: "Tidy"),
         .testTarget(name: "KuralTests", dependencies: ["Capture", "KuralEngine", "Kural"], path: "Tests"),
     ],
     swiftLanguageModes: [.v5]
