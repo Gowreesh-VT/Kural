@@ -9,6 +9,8 @@ publish.workspace = true
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
 serde_json = "1"
 sherpa-onnx = "2.0"
+# Apache-2.0, unchanged, commit 388ffb2. Copied because its repository is a 2 GB download.
+tinyasr = { path = "../vendor/tinyasr" }
 
 [lints]
 workspace = true

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["kural-ring", "kural-engine", "kural-worker", "kural-swift", "kural-cli"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"

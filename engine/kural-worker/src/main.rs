@@ -5,10 +5,14 @@
 //! usage: kural-worker <segmentation.onnx> <voice.onnx> <threshold> <step>
 //!        kural-worker prepare <downloaded model folder> <new folder>
 //!        kural-worker speech <Indic-Transcribe Flex folder>
+//!        kural-worker light <TinyASR folder>
+//!        kural-worker dictate <TinyASR folder>
 //!
 //! `step` is how far the 10-second window moves each time, as a share of its length. The Mac app
-//! has its own speech helper, in apps/mac/Worker.
+//! uses `light` and `dictate`. Its helper for Flex, in apps/mac/Worker, is kept but not used.
 
+mod letters;
+mod light;
 mod runtime;
 mod speakers;
 mod speech;
@@ -21,6 +25,8 @@ fn usage() -> ! {
     eprintln!("usage: kural-worker <segmentation.onnx> <voice.onnx> <threshold> <step>");
     eprintln!("       kural-worker prepare <model folder> <new folder>");
     eprintln!("       kural-worker speech <model folder>");
+    eprintln!("       kural-worker light <model folder>");
+    eprintln!("       kural-worker dictate <model folder>");
     std::process::exit(2);
 }
 
@@ -48,6 +54,8 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.as_slice() {
         [first, folder] if first == "speech" => speech::run(folder),
+        [first, folder] if first == "light" => light::run(folder),
+        [first, folder] if first == "dictate" => light::dictate(folder),
         [first, from, to] if first == "prepare" => speech::prepare(from, to),
         _ => speakers::run(&arguments),
     }

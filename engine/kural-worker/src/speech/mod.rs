@@ -13,12 +13,12 @@ use serde_json::{Value, json};
 use check::{has_sound, looks_invented};
 use flex::Flex;
 
-const RATE: usize = 16_000;
+pub const RATE: usize = 16_000;
 /// The model takes 30 seconds at most.
 const LONGEST: usize = 30 * RATE;
 
 /// What the model heard, and how sure it was of each word, from 0 to 1.
-type Heard = (String, Vec<f32>);
+pub type Heard = (String, Vec<f32>);
 
 /// Reads the plain WAV files Kural writes: 16 kHz, mono, 16-bit.
 fn read_wav(bytes: &[u8]) -> Option<Vec<f32>> {
@@ -47,7 +47,7 @@ fn read_wav(bytes: &[u8]) -> Option<Vec<f32>> {
 }
 
 /// Answers one line. `transcribe` is passed in, so this can be tested without a model.
-fn answer(line: &str, transcribe: impl FnOnce(&[f32]) -> Result<Heard, &'static str>) -> Value {
+pub fn answer(line: &str, transcribe: impl FnOnce(&[f32]) -> Result<Heard, &'static str>) -> Value {
     let request: Value = serde_json::from_str(line).unwrap_or_default();
     let id = &request["id"];
     let reply = || -> Result<Value, &'static str> {
